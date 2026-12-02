@@ -651,7 +651,8 @@ def _fetch_customer_stats(branch: str) -> list[CustomerStatOut]:
 
 
 class _MissingInvoiceColumn(Exception):
-    pass
+    def __init__(self, pending: bool = False) -> None:
+        self.pending = pending
 
 
 _INVOICE_SELECTS = (
@@ -669,28 +670,49 @@ def _invoice_month_bounds(year: int, month: int) -> tuple[str, str]:
     return start.isoformat(), end.isoformat()
 
 
-def _fetch_invoice_orders(year: int, month: int):
-    start, end = _invoice_month_bounds(year, month)
+def invoice_list_params(scope: str, pending: bool, year: int | None, month: int | None) -> str | None:
+    """Detalle 422, o None si el listado de facturas es válido."""
+    if scope != "month" and not pending:
+        return "El año completo y todo el historial solo aplican a facturas pendientes"
+    if scope == "month" and (year is None or month is None):
+        return "El mes y el año son obligatorios"
+    if scope == "year" and year is None:
+        return "El año es obligatorio"
+    return None
+
+
+def invoice_created_window(scope: str, year: int | None, month: int | None) -> tuple[str, str] | None:
+    """Rango de created_at en hora de la tienda. None significa sin límite de fecha."""
+    if scope == "all":
+        return None
+    if year is None or (scope == "month" and month is None):
+        raise ValueError("Rango de facturas incompleto")
+    if scope == "year":
+        start = datetime(year, 1, 1, tzinfo=timezone(timedelta(hours=-6)))
+        end = datetime(year + 1, 1, 1, tzinfo=start.tzinfo)
+        return start.isoformat(), end.isoformat()
+    return _invoice_month_bounds(year, month or 1)
+
+
+def _fetch_invoice_orders(year: int | None, month: int | None, scope: str, pending: bool):
+    window = invoice_created_window(scope, year, month)
+    selects = (_INVOICE_SELECTS[0],) if pending else _INVOICE_SELECTS
     last: APIError | None = None
-    for columns in _INVOICE_SELECTS:
+    for columns in selects:
         try:
-            return (
-                get_supabase()
-                .table("orders")
-                .select(columns)
-                .eq("wants_invoice", True)
-                .gte("created_at", start)
-                .lt("created_at", end)
-                .order("folio", desc=True)
-                .limit(ORDERS_LIMIT)
-                .execute()
-            )
+            query = get_supabase().table("orders").select(columns).eq("wants_invoice", True)
+            if window is not None:
+                start, end = window
+                query = query.gte("created_at", start).lt("created_at", end)
+            if pending:
+                query = query.or_("invoice_pdf_key.is.null,invoice_xml_key.is.null")
+            return query.order("folio", desc=True).limit(ORDERS_LIMIT).execute()
         except APIError as exc:
             if exc.code != "42703":
                 raise
             last = exc
             logger.warning("Listado de facturas sin columnas nuevas; aplica migraciones 000012 y 000014")
-    raise _MissingInvoiceColumn from last
+    raise _MissingInvoiceColumn(pending) from last
 
 
 _CUSTOMER_LOOKUPS = (
@@ -719,8 +741,8 @@ def _customers_by_id(ids: list[str]) -> dict[str, dict]:
     return found
 
 
-def _invoice_rows(year: int, month: int) -> list[InvoiceOrderOut]:
-    res = _fetch_invoice_orders(year, month)
+def _invoice_rows(year: int | None, month: int | None, scope: str, pending: bool) -> list[InvoiceOrderOut]:
+    res = _fetch_invoice_orders(year, month, scope, pending)
     rows = res.data or []
     customers = _customers_by_id(sorted({str(row["customer_id"]) for row in rows}))
     out: list[InvoiceOrderOut] = []
@@ -800,16 +822,25 @@ async def customer_order_stats(
 
 @orders_router.get("/invoices", response_model=list[InvoiceOrderOut])
 async def list_invoice_orders(
-    year: int = Query(ge=2020, le=2100),
-    month: int = Query(ge=1, le=12),
+    year: int | None = Query(default=None, ge=2020, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
+    scope: Literal["month", "year", "all"] = Query(default="month"),
+    pending: bool = Query(default=False),
     _staff: dict = Depends(require_accounting),
 ):
+    detail = invoice_list_params(scope, pending, year, month)
+    if detail:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
     try:
-        return await asyncio.to_thread(_invoice_rows, year, month)
-    except _MissingInvoiceColumn:
+        return await asyncio.to_thread(_invoice_rows, year, month, scope, pending)
+    except _MissingInvoiceColumn as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Falta la columna de factura. Aplica la migración 000012 en Supabase.",
+            detail=(
+                "Faltan las columnas del PDF y el XML. Aplica la migración 000014 en Supabase."
+                if exc.pending
+                else "Falta la columna de factura. Aplica la migración 000012 en Supabase."
+            ),
         ) from None
     except Exception:
         logger.exception("list_invoice_orders falló")

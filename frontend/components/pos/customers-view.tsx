@@ -26,8 +26,26 @@ const INPUT =
   FOCUS;
 const LABEL = "font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground";
 
+function hasFiscalData(customer: Customer): boolean {
+  const fiscal = customerFiscal(customer);
+  return Boolean(fiscal.rfc || fiscal.legalName || fiscal.fiscalZip || fiscal.taxRegime || fiscal.cfdiUse);
+}
+
 function FiscalSummary({ customer, onEdit }: { customer: Customer; onEdit: () => void }) {
   const fiscal = customerFiscal(customer);
+  if (!hasFiscalData(customer)) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onEdit}
+        aria-label={`Agregar datos fiscales de ${customer.name}`}
+        className="h-auto whitespace-normal rounded-xl px-3 py-1.5 text-left"
+      >
+        Agregar datos fiscales
+      </Button>
+    );
+  }
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 text-xs">
@@ -39,14 +57,15 @@ function FiscalSummary({ customer, onEdit }: { customer: Customer; onEdit: () =>
         <p className="truncate text-muted-foreground">{taxRegimeLabel(fiscal.taxRegime)}</p>
         <p className="truncate text-muted-foreground">{cfdiUseLabel(fiscal.cfdiUse)}</p>
       </div>
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onClick={onEdit}
         aria-label={`Editar datos fiscales de ${customer.name}`}
-        className={cn("shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-accent", FOCUS)}
+        className="shrink-0 rounded-xl"
       >
         Editar
-      </button>
+      </Button>
     </div>
   );
 }
@@ -335,7 +354,9 @@ export function CustomersView({
       >
         {editing && (
           <div className="rounded-2xl bg-background p-5 shadow-2xl">
-            <h2 className="font-semibold tracking-tight">Datos fiscales</h2>
+            <h2 className="font-semibold tracking-tight">
+              {hasFiscalData(editing) ? "Editar datos fiscales" : "Agregar datos fiscales"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">{editing.name}</p>
             <FiscalForm
               key={editing.id}
