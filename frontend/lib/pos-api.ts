@@ -210,11 +210,21 @@ export const createSupplyItem = (
 export const deleteSupplyItem = (token: string, id: string) =>
   apiFetch<void>(`/api/supplies/items/${encodeURIComponent(id)}`, token, { method: "DELETE" });
 
-export const fetchInvoiceOrders = (token: string, year: number, month: number) =>
-  apiFetch<InvoiceOrder[]>(
-    `/api/orders/invoices?${new URLSearchParams({ year: String(year), month: String(month) })}`,
-    token,
-  );
+export type InvoicePendingScope = "month" | "year" | "all";
+
+export const fetchInvoiceOrders = (
+  token: string,
+  year: number,
+  month: number,
+  pending: InvoicePendingScope | null = null,
+) => {
+  const qs = new URLSearchParams({ year: String(year), month: String(month) });
+  if (pending) {
+    qs.set("pending", "true");
+    qs.set("scope", pending);
+  }
+  return apiFetch<InvoiceOrder[]>(`/api/orders/invoices?${qs}`, token);
+};
 
 async function putSignedFile(url: string, body: Blob, contentType: string): Promise<void> {
   let res: Response;

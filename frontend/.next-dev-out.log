@@ -1,0 +1,13 @@
+
+> tintoreria-francia-pos@0.1.0 dev
+> next dev
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.92:3000
+- Environments: .env.local
+✓ Ready in 395ms
+✓ Running next.config.ts took 43ms
+
+ GET / 200 in 352ms (next.js: 148ms, application-code: 205ms)
+ GET / 200 in 42ms (next.js: 3ms, application-code: 39ms)

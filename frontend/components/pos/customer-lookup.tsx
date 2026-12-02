@@ -20,8 +20,8 @@ const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
 const INPUT =
   "h-11 w-full rounded-xl border-2 border-foreground/20 bg-card px-3 text-base shadow-sm sm:text-sm placeholder:text-foreground/55 aria-invalid:border-destructive " +
   FOCUS;
-/** Tailwind `lg` — el lookup del ticket solo es visible en desktop. */
-const DESKTOP_MQ = "(min-width: 1024px)";
+/** Autofocus solo con ratón. En tablet el foco abre el teclado. */
+const DESKTOP_MQ = "(hover: hover) and (pointer: fine)";
 
 type LookupStatus = "idle" | "invalid" | "missing";
 

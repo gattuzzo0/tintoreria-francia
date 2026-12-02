@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchInvoiceOrders, type InvoiceOrder } from "@/lib/pos-api";
+import { fetchInvoiceOrders, type InvoiceOrder, type InvoicePendingScope } from "@/lib/pos-api";
 import { InvoiceFileSlot } from "./invoice-file-slot";
 import { cfdiUseLabel, taxRegimeLabel } from "@/lib/fiscal";
 import { formatDate, formatMoney, PAYMENT_LABEL, STATUS_META } from "@/lib/pos-data";
@@ -33,14 +33,29 @@ function invoiceYears(now = new Date()): number[] {
   return Array.from({ length: end - FIRST_YEAR + 1 }, (_, i) => end - i);
 }
 
+const PENDING_EMPTY: Record<InvoicePendingScope, string> = {
+  month: "Ninguna factura pendiente en el mes seleccionado.",
+  year: "Ninguna factura pendiente en el año seleccionado.",
+  all: "No hay facturas pendientes.",
+};
+
+function invoiceCountLabel(count: number, pending: InvoicePendingScope | ""): string {
+  if (!pending) return count === 1 ? "orden" : "órdenes";
+  const noun = count === 1 ? "pendiente" : "pendientes";
+  if (pending === "year") return `${noun} del año`;
+  if (pending === "month") return `${noun} del mes`;
+  return noun;
+}
+
 export function AccountingView() {
   const { withAuth, patchSummary } = usePos();
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
+  const [pending, setPending] = useState<InvoicePendingScope | "">("");
   const [rows, setRows] = useState<InvoiceOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const period = `${year}-${month}`;
+  const period = `${year}-${month}-${pending}`;
   const [fetchedPeriod, setFetchedPeriod] = useState("");
   if (fetchedPeriod !== period) {
     setFetchedPeriod(period);
@@ -50,7 +65,7 @@ export function AccountingView() {
 
   useEffect(() => {
     let cancelled = false;
-    withAuth((token) => fetchInvoiceOrders(token, year, month)).then(
+    withAuth((token) => fetchInvoiceOrders(token, year, month, pending || null)).then(
       (list) => {
         if (cancelled) return;
         setRows(list);
@@ -63,7 +78,7 @@ export function AccountingView() {
     return () => {
       cancelled = true;
     };
-  }, [withAuth, attempt, year, month]);
+  }, [withAuth, attempt, year, month, pending]);
 
   const subtotalCents = rows?.reduce((sum, row) => sum + row.subtotalCents, 0) ?? 0;
   const taxCents = rows?.reduce((sum, row) => sum + row.taxCents, 0) ?? 0;
@@ -82,8 +97,9 @@ export function AccountingView() {
             <select
               aria-label="Mes"
               value={month}
+              disabled={pending === "year" || pending === "all"}
               onChange={(event) => setMonth(Number(event.target.value))}
-              className={SELECT}
+              className={cn(SELECT, (pending === "year" || pending === "all") && "opacity-50")}
             >
               {MONTHS.map((name, index) => (
                 <option key={name} value={index + 1}>
@@ -97,8 +113,9 @@ export function AccountingView() {
             <select
               aria-label="Año"
               value={year}
+              disabled={pending === "all"}
               onChange={(event) => setYear(Number(event.target.value))}
-              className={SELECT}
+              className={cn(SELECT, pending === "all" && "opacity-50")}
             >
               {invoiceYears().map((value) => (
                 <option key={value} value={value}>
@@ -107,10 +124,24 @@ export function AccountingView() {
               ))}
             </select>
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Ver</span>
+            <select
+              aria-label="Qué facturas ver"
+              value={pending}
+              onChange={(event) => setPending(event.target.value as InvoicePendingScope | "")}
+              className={SELECT}
+            >
+              <option value="">Todas del mes</option>
+              <option value="month">Pendientes del mes</option>
+              <option value="year">Pendientes del año</option>
+              <option value="all">Pendientes de todo</option>
+            </select>
+          </label>
         </div>
         {rows && rows.length > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {rows.length} {rows.length === 1 ? "orden" : "órdenes"} · Subtotal {formatMoney(subtotalCents)} · IVA{" "}
+            {rows.length} {invoiceCountLabel(rows.length, pending)} · Subtotal {formatMoney(subtotalCents)} · IVA{" "}
             {formatMoney(taxCents)} · Total {formatMoney(totalCents)}
           </p>
         )}
@@ -145,9 +176,6 @@ export function AccountingView() {
                 <th scope="col" className="px-4 py-3 text-left font-normal">
                   Cliente
                 </th>
-                <th scope="col" className="px-4 py-3 text-left font-normal">
-                  Datos fiscales
-                </th>
                 <th scope="col" className="hidden px-4 py-3 text-left font-normal md:table-cell">
                   Estado
                 </th>
@@ -156,6 +184,9 @@ export function AccountingView() {
                 </th>
                 <th scope="col" className="hidden px-4 py-3 text-left font-normal sm:table-cell">
                   Sucursal
+                </th>
+                <th scope="col" className="px-4 py-3 text-left font-normal">
+                  Datos fiscales
                 </th>
                 <th scope="col" className="px-4 py-3 text-left font-normal">
                   Factura
@@ -175,7 +206,7 @@ export function AccountingView() {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
-                    Ninguna orden de este mes solicitó factura.
+                    {pending ? PENDING_EMPTY[pending] : "Ninguna orden de este mes solicitó factura."}
                   </td>
                 </tr>
               ) : (
@@ -189,6 +220,9 @@ export function AccountingView() {
                       <span className="font-medium">{row.customerName}</span>
                       {row.phone && <span className="block font-mono text-xs text-muted-foreground">{row.phone}</span>}
                     </td>
+                    <td className="hidden px-4 py-3 md:table-cell">{STATUS_META[row.status].label}</td>
+                    <td className="hidden px-4 py-3 lg:table-cell">{PAYMENT_LABEL[row.payment]}</td>
+                    <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{row.branch ?? "—"}</td>
                     <td className="px-4 py-3 text-xs">
                       <span className={cn("font-mono", row.rfc ? "" : "text-muted-foreground")}>{row.rfc ?? "Sin RFC"}</span>
                       <span className="block">{row.legalName ?? "Sin razón social"}</span>
@@ -197,9 +231,6 @@ export function AccountingView() {
                       </span>
                       <span className="block text-muted-foreground">{cfdiUseLabel(row.cfdiUse)}</span>
                     </td>
-                    <td className="hidden px-4 py-3 md:table-cell">{STATUS_META[row.status].label}</td>
-                    <td className="hidden px-4 py-3 lg:table-cell">{PAYMENT_LABEL[row.payment]}</td>
-                    <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{row.branch ?? "—"}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
                         <InvoiceFileSlot
@@ -253,12 +284,13 @@ export function AccountingView() {
             {rows.length > 0 && (
               <tfoot className="border-t bg-muted/30 font-mono text-xs">
                 <tr>
-                  <th scope="row" colSpan={3} className="px-4 py-3 text-left font-sans text-sm font-medium">
+                  <th scope="row" colSpan={2} className="px-4 py-3 text-left font-sans text-sm font-medium">
                     Totales
                   </th>
                   <td className="hidden md:table-cell" />
                   <td className="hidden lg:table-cell" />
                   <td className="hidden sm:table-cell" />
+                  <td />
                   <td />
                   <td className="px-4 py-3 text-right tabular-nums">{formatMoney(subtotalCents)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatMoney(taxCents)}</td>

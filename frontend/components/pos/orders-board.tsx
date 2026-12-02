@@ -31,8 +31,8 @@ function cachedPage(status: OrderStatus, q: string) {
 }
 const FOLIO_MAX_DIGITS = 9;
 const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
-/** Tailwind `md` — autofocus del buscador solo en desktop. */
-const DESKTOP_MQ = "(min-width: 768px)";
+/** Autofocus solo con ratón. En tablet el foco abre el teclado. */
+const DESKTOP_MQ = "(hover: hover) and (pointer: fine)";
 
 export function OrdersBoard() {
   const { summary, getCustomer, advanceOrder, saveCustomerFiscal, withAuth, patchSummary } = usePos();

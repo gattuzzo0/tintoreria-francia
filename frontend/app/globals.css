@@ -392,6 +392,13 @@
   }
 }
 
+/* El clon vive en body solo para imprimir. En iPhone, cerrar la hoja sin
+   impresora no dispara afterprint y, si esto se ve en pantalla, el ticket
+   sigue ahí al cambiar de módulo. */
+#print-ticket-root {
+  display: none !important;
+}
+
 @media print {
   /* El ticket se clona a #print-ticket-root en body (ver receipt-dialog).
      Así no hay position:fixed ni layout del diálogo creando una 2ª página. */

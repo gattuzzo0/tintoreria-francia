@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manual de uso · Tintorería Francia</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.2.6/index.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.2.6/index.css" />
+  <style>
+    :root {
+      color-scheme: light;
+      --background: oklch(0.975 0.004 250);
+      --foreground: oklch(0.19 0.025 262);
+      --card: oklch(0.995 0.002 250);
+      --primary: #012653;
+      --primary-foreground: oklch(0.985 0.004 250);
+      --muted: oklch(0.95 0.006 250);
+      --muted-foreground: oklch(0.52 0.02 260);
+      --border: oklch(0.905 0.008 255);
+      --radius: 0.75rem;
+      --font: "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif;
+      --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 5.5rem; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      height: 4rem;
+      padding: 0 1rem;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in oklch, var(--background) 85%, transparent);
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; }
+    .brand img { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; border: 1px solid var(--border); background: var(--card); }
+    .brand strong { display: block; font-size: 0.875rem; letter-spacing: -0.01em; line-height: 1; }
+    .brand small { display: block; margin-top: 0.25rem; font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-foreground); }
+    .kicker { display: none; margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-foreground); }
+    .tools { display: flex; align-items: center; gap: 0.25rem; }
+    .tools a, .tools button {
+      display: inline-flex; align-items: center; height: 2.75rem; padding: 0 0.75rem;
+      border: 0; border-radius: 0.5rem; background: transparent; color: var(--muted-foreground);
+      font: inherit; text-decoration: none; cursor: pointer;
+    }
+    .tools a:hover, .tools button:hover { color: var(--foreground); }
+    main { width: min(48rem, calc(100% - 2rem)); margin: 0 auto; padding: 1.5rem 0 4rem; display: flex; flex-direction: column; gap: 1.5rem; }
+    .eye { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-foreground); }
+    h1 { margin: 0.25rem 0 0; font-size: 1.875rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+    .lead { margin: 0.75rem 0 0; color: var(--muted-foreground); }
+    .roles { display: grid; grid-template-columns: 1fr; gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); }
+    .roles button {
+      height: 2.75rem; border: 0; border-radius: 0.5rem; background: transparent; color: var(--muted-foreground);
+      font: inherit; font-weight: 500; cursor: pointer;
+    }
+    .roles button[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+    .banner { padding: 1rem 1.25rem; border-radius: 1rem; background: var(--primary); color: var(--primary-foreground); }
+    .banner .eye { color: color-mix(in oklch, var(--primary-foreground) 70%, transparent); }
+    .banner h2 { margin: 0.25rem 0 0; font-size: 1.125rem; letter-spacing: -0.01em; }
+    .banner p:last-child { margin: 0.25rem 0 0; opacity: 0.9; }
+    .toc { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .toc a {
+      display: inline-flex; align-items: center; height: 2rem; padding: 0 0.75rem;
+      border: 1px solid var(--border); border-radius: 0.5rem; background: var(--card);
+      color: var(--muted-foreground); font-weight: 500; text-decoration: none;
+    }
+    .toc a:hover { color: var(--foreground); }
+    .card {
+      padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card);
+      box-shadow: 0 20px 50px -30px color-mix(in oklch, var(--foreground) 25%, transparent);
+    }
+    .card h2 { margin: 0.25rem 0 1rem; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+    .card h3 { margin: 0.25rem 0 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+    .card p { margin: 0; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    ol.steps, ul.bullets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+    ol.steps li { display: flex; gap: 0.75rem; }
+    ol.steps li::before {
+      content: counter(step); counter-increment: step;
+      flex: 0 0 1.5rem; height: 1.5rem; margin-top: 0.125rem;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 999px; background: var(--primary); color: var(--primary-foreground);
+      font-family: var(--mono); font-size: 12px;
+    }
+    ol.steps { counter-reset: step; }
+    ul.bullets { padding-left: 1.15rem; list-style: disc; }
+    .ui {
+      display: inline; padding: 0 0.35rem; border: 1px solid var(--border);
+      border-radius: 0.5rem; background: var(--background); font-weight: 500; line-height: 1.5;
+    }
+    .note { margin: 0; padding: 0.5rem 0.75rem; border: 1px dashed var(--border); border-radius: 0.75rem; background: color-mix(in oklch, var(--muted) 70%, transparent); color: var(--muted-foreground); }
+    [hidden] { display: none !important; }
+    @media (min-width: 640px) {
+      .kicker { display: block; }
+      .roles { grid-template-columns: repeat(3, 1fr); }
+      .tools a, .tools button { height: 2rem; }
+      header { padding: 0 1.5rem; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      header { position: static; background: var(--background); }
+      .card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body data-rol="admin">
+  <header>
+    <a class="brand" href="/login">
+      <img src="/logo-francia.png" alt="" />
+      <span>
+        <strong>Tintorería Francia</strong>
+        <small>Punto de venta</small>
+      </span>
+    </a>
+    <p class="kicker">Manual de uso</p>
+    <div class="tools no-print">
+      <button type="button" onclick="window.print()">Imprimir</button>
+      <a href="/login">Ir al acceso</a>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <p class="eye">Tintorería Francia</p>
+      <h1>Manual del punto de venta</h1>
+      <p class="lead">Guía para quien atiende la caja. Elija su rol. Los pasos usan los mismos nombres que los botones de la pantalla.</p>
+    </div>
+
+    <div class="roles no-print" role="tablist" aria-label="Rol">
+      <button type="button" role="tab" data-rol="admin" aria-selected="true">Administrador</button>
+      <button type="button" role="tab" data-rol="empleado" aria-selected="false">Empleado</button>
+      <button type="button" role="tab" data-rol="contador" aria-selected="false">Contador</button>
+    </div>
+
+    <div class="banner">
+      <p class="eye">Su rol</p>
+      <h2 id="rol-titulo">Administrador</h2>
+      <p id="rol-texto">Ve todas las secciones. En cada una puede hacer todo lo que esa pantalla permite.</p>
+    </div>
+
+    <nav class="toc no-print" aria-label="Contenido">
+      <a href="#entrar" data-roles="admin empleado contador">Entrar</a>
+      <a href="#venta" data-roles="admin empleado">Venta</a>
+      <a href="#ordenes" data-roles="admin empleado">Órdenes</a>
+      <a href="#clientes" data-roles="admin empleado">Clientes</a>
+      <a href="#contabilidad" data-roles="admin empleado contador">Contabilidad</a>
+      <a href="#reportes" data-roles="admin">Reportes</a>
+      <a href="#catalogo" data-roles="admin">Catálogo</a>
+      <a href="#admins" data-roles="admin">Administradores</a>
+      <a href="#anexo-reembolso" data-roles="admin empleado">Anexo 1</a>
+    </nav>
+
+    <section class="card" id="entrar" data-roles="admin empleado contador">
+      <div class="stack">
+        <div>
+          <p class="eye">01 · Entrada</p>
+          <h2>Cómo entrar</h2>
+        </div>
+        <ol class="steps">
+          <li>Abra el punto de venta en el navegador del mostrador.</li>
+          <li>Escriba su teléfono de 10 dígitos, su contraseña y elija la sucursal: <span class="ui">Nereo Rdz.</span>, <span class="ui">Sucursal móvil</span> o <span class="ui">Centro</span>.</li>
+          <li>Toque <span class="ui">Entrar</span>.</li>
+        </ol>
+        <p>La sucursal queda guardada en ese aparato hasta que cierre sesión. Si alguna vez falta, la pantalla pide elegirla otra vez antes de continuar.</p>
+        <p data-roles="admin">Arriba verá las secciones Venta, Órdenes, Clientes, Contabilidad, Reportes, Catálogo y Administradores. En el celular los nombres se ocultan: Venta queda al centro, más grande, y los demás iconos a los lados. La caja de la sucursal aparece como abierta.</p>
+        <p data-roles="empleado">Arriba verá Venta, Órdenes, Clientes y Contabilidad. En el celular, Venta queda al centro, más grande, y los demás iconos a los lados. La caja de la sucursal aparece como abierta. Entra directo a Venta.</p>
+        <p data-roles="contador">Al entrar queda en Contabilidad. Es la única sección de la barra. La sucursal que eligió no filtra esa lista: ahí salen todas las sucursales.</p>
+        <p>Para salir, toque <span class="ui">Cerrar sesión</span>, arriba a la derecha. Si una pantalla no carga, toque <span class="ui">Reintentar</span>.</p>
+      </div>
+    </section>
+
+    <section class="card" id="venta" data-roles="admin empleado">
+      <div class="stack">
+        <div>
+          <p class="eye">02 · Mostrador</p>
+          <h2>Venta</h2>
+        </div>
+        <p>Aquí se recibe la ropa. A la izquierda están los servicios. A la derecha, el ticket (en el celular el ticket queda debajo). El número de folio de arriba es el que llevará la orden.</p>
+        <h3>Cliente</h3>
+        <p>Sin cliente, las prendas se ven apagadas y no se pueden agregar.</p>
+        <ol class="steps">
+          <li>Escriba el teléfono de 10 dígitos. Al completarlos, el sistema busca solo.</li>
+          <li>Si ya existe, aparece <span class="ui">Cliente ya registrado</span> y queda en el ticket.</li>
+          <li>Si no existe, verá <span class="ui">Cliente no registrado aún</span>. Toque <span class="ui">Dar de alta</span> para ir a Clientes con el teléfono puesto, escriba el nombre y <span class="ui">Guardar y volver a la venta</span>.</li>
+          <li>También puede tocar <span class="ui">Nuevo</span> y capturar nombre y teléfono ahí mismo, con <span class="ui">Guardar cliente</span>.</li>
+        </ol>
+        <h3>Agregar prendas</h3>
+        <ol class="steps">
+          <li>Toque <span class="ui">Categoría</span> y elija el tipo de ropa.</li>
+          <li>Toque la prenda. El círculo muestra cuántas van en el ticket.</li>
+          <li>La flecha circular de la esquina reinicia la cantidad de esa prenda.</li>
+          <li>En el ticket, los botones <span class="ui">−</span> y <span class="ui">+</span> cambian las piezas. <span class="ui">Vaciar</span> quita todo.</li>
+        </ol>
+        <p class="note">El kilo entra directo. No pide color, diseño ni solo planchado.</p>
+        <h3>Color, diseño y solo planchado</h3>
+        <p>El resto de las prendas abre la ventana Color de la prenda.</p>
+        <ol class="steps">
+          <li>Elija el color.</li>
+          <li>En Diseño elija <span class="ui">Rayas</span>, <span class="ui">Cuadros</span> o <span class="ui">Ninguno</span>. El diseño no cambia el precio. Ninguno no se imprime en el ticket.</li>
+          <li><span class="ui">Solo planchado</span> viene apagado. Si lo enciende, se cobra el 60% del precio de esa prenda, ya con relleno y largo si los lleva.</li>
+          <li>Toque <span class="ui">Agregar</span>. Hace falta color y diseño; si falta uno, el botón sigue apagado.</li>
+        </ol>
+        <h3>Relleno y largo</h3>
+        <p>Si el nombre de la prenda dice relleno, después del color pregunta el tipo. Cada opción muestra el porcentaje y el precio nuevo: relleno medio, relleno abundante o maxi relleno.</p>
+        <p>Si el nombre dice largo (un cojín o una cortina, no una camisa de manga larga), pregunta el largo: tres cuartos, mediapierna, largo o extra largo. También muestra el porcentaje y el precio.</p>
+        <h3>Entrega</h3>
+        <p>Hay que elegir tipo y fecha antes de cobrar. El domingo está cerrado.</p>
+        <ol class="steps">
+          <li><span class="ui">Regular</span> no lleva cargo extra. La fecha queda a 5 días (si cae domingo, pasa al lunes). Toque <span class="ui">Fecha</span> para cambiarla entre 5 y 15 días.</li>
+          <li><span class="ui">Exprés</span> abre Entrega exprés y sí lleva cargo. El porcentaje lo define el administrador en Catálogo.</li>
+          <li><span class="ui">Extra urgente</span> es hoy o mañana. El interruptor cambia entre <span class="ui">Hoy</span> y <span class="ui">Día siguiente</span>. Hay que elegir la hora en punto, de 9:00 a 19:00. Hoy solo ofrece horas que todavía no han pasado. Si ya cerró el día, pide el día siguiente.</li>
+          <li><span class="ui">Urgente</span> es en 2 días. No pide hora.</li>
+        </ol>
+        <p class="note">El cargo exprés ya va dentro del total. No se suma otra vez al cobrar.</p>
+        <h3>Observaciones y foto</h3>
+        <p>El recuadro de observaciones es para manchas, botones faltantes, almidón u otra indicación. La cámara se activa cuando ya hay cliente y al menos una prenda. Puede tomar foto o elegir una de la galería. La cruz quita la foto.</p>
+        <h3>Cobrar</h3>
+        <p>Abajo del ticket están el subtotal, el IVA del 16% y el total. Los precios ya incluyen ese IVA. <span class="ui">Cobrar</span> se enciende cuando hay cliente, prendas y entrega completa.</p>
+        <ol class="steps">
+          <li>Toque <span class="ui">Cobrar</span>. Revise fecha, hora si la hay, y total.</li>
+          <li>Elija <span class="ui">Tarjeta</span>, <span class="ui">Efectivo</span> o <span class="ui">Al recoger</span>. <span class="ui">Cancelar</span> no cobra.</li>
+          <li>Toque <span class="ui">OK</span>.</li>
+        </ol>
+        <p>Al recoger no pregunta si desea factura. La orden queda como «Paga al recoger» y el dinero se cobra el día de la entrega.</p>
+        <p>Con tarjeta o efectivo, la siguiente pregunta es <span class="ui">¿Desea facturar?</span>. <span class="ui">No</span> cobra igual y no marca la orden. <span class="ui">Sí</span>, si el cliente ya tiene la ficha completa, marca la orden y sigue. Si faltan datos, hay que llenarlos.</p>
+        <p class="note">En los datos fiscales, cerrar la ventana, tocar fuera o borrar un RFC mal escrito no cancela la venta ni abre el ticket. Solo <span class="ui">Guardar</span> o <span class="ui">No facturar</span> terminan ese paso.</p>
+        <p>La ficha pide:</p>
+        <ul class="bullets">
+          <li>RFC, si lo tiene. Puede quedar vacío.</li>
+          <li>Nombre o razón social como en la constancia. En una empresa, sin el régimen societario (sin «S.A. de C.V.»). En una persona, el nombre completo.</li>
+          <li>Código postal fiscal de 5 dígitos.</li>
+          <li>Régimen fiscal y uso del CFDI. El uso no viene elegido: hay que escogerlo.</li>
+        </ul>
+        <p>Esos datos se guardan en el cliente, no se copian a la orden. Si después se corrigen en Clientes, las órdenes ya marcadas no cambian.</p>
+        <p>Al terminar ve la vista previa del ticket. <span class="ui">Imprimir ticket</span> abre la impresión del aparato. <span class="ui">Nueva venta</span> limpia el ticket para el siguiente cliente. La vista previa no imprime sola.</p>
+      </div>
+    </section>
+
+    <section class="card" id="ordenes" data-roles="admin empleado">
+      <div class="stack">
+        <div>
+          <p class="eye">03 · Taller</p>
+          <h2>Órdenes</h2>
+        </div>
+        <p>Cuatro pestañas: <span class="ui">Recibido</span>, <span class="ui">En proceso</span>, <span class="ui">Listo</span> y <span class="ui">Entregado</span>. El número de cada una es cuántas órdenes hay. El globo de Órdenes en la barra cuenta las que ya están listas.</p>
+        <p>Arriba puede buscar por número de orden, o tocar la cámara para leer el código QR del ticket. A la derecha, Activas y Por cobrar resumen lo que sigue en la sucursal.</p>
+        <p>Cada tarjeta muestra folio, cliente, si es exprés, si pidió factura, fecha de entrega (y la hora, si se acordó), cantidad de prendas, total y forma de pago. Toque la tarjeta para ver el detalle, las fotos y el teléfono.</p>
+        <p class="note">En Recibido, Nereo Rdz. se ve en rojo claro y Centro en rosa, para distinguir la sucursal de un vistazo. Las órdenes con nota o foto suben al principio de la lista.</p>
+        <h3>Avanzar la orden</h3>
+        <ol class="steps">
+          <li>En Recibido, toque <span class="ui">Iniciar</span>. Pasa a En proceso. Si tiene nota, foto o aviso, pregunta <span class="ui">¿Ya confirmó el cliente?</span>. Solo <span class="ui">Sí</span> la inicia.</li>
+          <li>En proceso, encienda el interruptor <span class="ui">Listo</span>.</li>
+          <li>En Listo, el ícono de WhatsApp abre el mensaje de «ya está lista». Hace falta teléfono. Si todavía debe, el mensaje incluye el monto. Usted envía el mensaje desde WhatsApp.</li>
+          <li>Toque <span class="ui">Entregar</span> cuando el cliente recoja.</li>
+        </ol>
+        <h3>Cobrar al entregar</h3>
+        <p>Si la orden sigue como «Paga al recoger», Entregar abre primero <span class="ui">Cobrar al entregar</span>. Elija <span class="ui">Tarjeta</span> o <span class="ui">Efectivo</span>. <span class="ui">Cancelar</span> no entrega ni cobra. Después viene la misma pregunta <span class="ui">¿Desea facturar?</span> de la venta.</p>
+        <p>Si la orden ya estaba pagada, al recoger no vuelve a preguntar por la factura. Pasa directo a Entregado.</p>
+        <h3>Notas</h3>
+        <p><span class="ui">Notas</span> abre lo que se escribió al recibir y lo que el personal agregó después. El círculo amarillo avisa que ya hay algo. Puede guardar una nota nueva, tomar otra foto o borrar una nota (pide confirmación). El ícono de WhatsApp junto al círculo manda la nota al cliente.</p>
+        <h3>Reembolso</h3>
+        <p>El botón <span class="ui">Reembolsar</span> está dentro de Notas. Devuelve todo el total, en efectivo, una sola vez. Aparece cuando la orden es de la sucursal con la que entró, ya se cobró en efectivo o tarjeta, y tiene alguna nota o foto.</p>
+        <ol class="steps">
+          <li>Toque <span class="ui">Reembolsar</span>. La pantalla muestra el monto y cómo se había cobrado.</li>
+          <li>Toque otra vez <span class="ui">Reembolsar</span> y luego <span class="ui">Sí, devolver</span>. La devolución queda fija.</li>
+        </ol>
+        <p>La orden pasa a Entregado con la marca Reembolso. Si ya estaba entregada, se queda ahí con la misma marca. Para vender de nuevo se abre una orden nueva.</p>
+        <ul class="bullets">
+          <li>Si el cobro fue en efectivo, esa venta deja de contar en Reportes.</li>
+          <li>Si el cobro fue con tarjeta, la venta sigue en tarjeta y el efectivo sale de la caja. La terminal no se anula.</li>
+          <li>Si el cobro fue en efectivo y la orden ya tiene el PDF o el XML, el sistema no deja devolver el dinero.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card" id="clientes" data-roles="admin empleado">
+      <div class="stack">
+        <div>
+          <p class="eye">04 · Directorio</p>
+          <h2>Clientes</h2>
+        </div>
+        <p>Busque por nombre o teléfono. <span class="ui">Nuevo cliente</span> pide el nombre completo y el teléfono de 10 dígitos. <span class="ui">Guardar cliente</span> lo agrega a la lista, con la marca NUEVO.</p>
+        <p>La tabla muestra el contacto, los datos fiscales, cuántas órdenes tiene (y cuántas siguen activas) y el total que ha pagado.</p>
+        <p>Toque los datos fiscales para editarlos. Es el mismo formulario de la venta. Aquí los campos pueden quedar vacíos: así se borra una ficha. En la venta, si el cliente quiere factura, el formulario es obligatorio.</p>
+        <p class="note">La ficha vive en el cliente. Corregirla después no cambia las órdenes que ya quedaron marcadas para facturar.</p>
+      </div>
+    </section>
+
+    <section class="card" id="contabilidad" data-roles="admin empleado contador">
+      <div class="stack">
+        <div>
+          <p class="eye">05 · Facturas</p>
+          <h2>Contabilidad</h2>
+        </div>
+        <p>Aquí están las órdenes en las que el cliente dijo que sí quería factura. Salen todas las sucursales, del mes y año que elija. Al abrir, está el mes actual.</p>
+        <p>Cada renglón muestra folio, cliente, teléfono, ficha fiscal, estado de la orden, forma de pago, sucursal, subtotal, IVA del 16% y total. Si la orden fue exprés, debajo del total dice que el cargo ya va incluido.</p>
+        <p>Arriba se suman las órdenes del mes: subtotal, IVA y total.</p>
+        <h3>PDF y XML</h3>
+        <p>Cada orden tiene un lugar para el PDF y otro para el XML. Toque el botón o arrastre el archivo. El sistema revisa que sea el archivo correcto. Si sube otro, el anterior se reemplaza.</p>
+        <p>El número junto a Contabilidad, en la barra, cuenta en todas las sucursales y todos los meses las órdenes marcadas a las que les falta el PDF o el XML.</p>
+        <p class="note">Esta pantalla no timbra la factura. Guarda la marca y los archivos para llevar el control. El timbrado se hace fuera del punto de venta.</p>
+      </div>
+    </section>
+
+    <section class="card" id="reportes" data-roles="admin">
+      <div class="stack">
+        <div>
+          <p class="eye">06 · Caja</p>
+          <h2>Reportes</h2>
+        </div>
+        <p>Solo incluye la sucursal con la que entró. Arriba están tres botones: <span class="ui">Reportes</span>, <span class="ui">Gastos</span> e <span class="ui">Inventario</span>.</p>
+        <h3>Ventas</h3>
+        <p>Elija el periodo: <span class="ui">Hoy</span>, <span class="ui">7 días</span>, <span class="ui">30 días</span>, <span class="ui">Este mes</span>, <span class="ui">Mes anterior</span>, o escriba <span class="ui">Desde</span> y <span class="ui">Hasta</span>. El periodo más largo es de un año.</p>
+        <p>La pantalla muestra:</p>
+        <ul class="bullets">
+          <li>Ventas, número de órdenes, ticket promedio, prendas recibidas y porcentaje de exprés.</li>
+          <li>Una gráfica de ventas por día.</li>
+          <li>Lo que falta por cobrar y las órdenes listas que nadie ha recogido, con los folios que más tiempo llevan.</li>
+          <li>Servicios y categorías más vendidos. El solo planchado sale en su propio renglón.</li>
+          <li>Métodos de pago. Las órdenes viejas pueden mostrar Transferencia. Las ventas nuevas ya no usan esa forma.</li>
+          <li>Clientes nuevos, clientes que regresan y quién compra más.</li>
+          <li>Un mapa de días y horas en que más se recibe ropa, para planear al personal.</li>
+          <li>El tiempo promedio de recibido a listo, de listo a entregado, y cuántas salieron en la fecha prometida.</li>
+        </ul>
+        <p class="note">Los gastos no se restan de estas ventas. El total de gastos vive en su propia pantalla.</p>
+        <h3>Gastos</h3>
+        <p>Toque <span class="ui">Gastos</span>. Es el gasto de la sucursal de la caja. La sucursal no se cambia. Elija mes y año.</p>
+        <ol class="steps">
+          <li>Elija el día, escriba el monto en pesos enteros, el concepto (por ejemplo, renta del local) y cómo se pagó: efectivo, tarjeta o transferencia.</li>
+          <li>Toque <span class="ui">Guardar</span>.</li>
+          <li><span class="ui">Editar</span> vuelve a abrir el mismo formulario. <span class="ui">Borrar</span> pide confirmación.</li>
+        </ol>
+        <p>Abajo está el total del mes y una barra por mes del año.</p>
+        <h3>Inventario</h3>
+        <p>Toque <span class="ui">Inventario</span>. También es de la sucursal de la caja. Sirve para saber qué insumos hay y cada cuánto se abre uno nuevo.</p>
+        <ol class="steps">
+          <li>En <span class="ui">Nuevo artículo</span> escriba el nombre (cloro, ganchos…), la cantidad y la unidad: litros, kilogramos o piezas. Las piezas van enteras. Litros y kilos aceptan decimales, por ejemplo 20.5. Toque <span class="ui">Dar de alta</span>. El nombre no se repite en la sucursal.</li>
+          <li><span class="ui">Borrar</span> quita el artículo. La pantalla pide confirmación y no se puede deshacer.</li>
+          <li>Cada vez que abra uno nuevo, use <span class="ui">Abrí uno nuevo</span>: elija un artículo ya dado de alta y la fecha, y toque <span class="ui">Registrar</span>. No pide cantidad ni precio, y no se edita.</li>
+        </ol>
+        <p>La tabla muestra cuántas veces se abrió, la última fecha y el promedio de días entre aperturas. Con una sola apertura todavía no hay promedio. Toque el renglón para ver la gráfica: cada barra es el tiempo entre dos fechas.</p>
+      </div>
+    </section>
+
+    <section class="card" id="catalogo" data-roles="admin">
+      <div class="stack">
+        <div>
+          <p class="eye">07 · Precios</p>
+          <h2>Catálogo</h2>
+        </div>
+        <p>Aquí se arman los servicios que salen en Venta, y los cargos del exprés. El precio se escribe en pesos enteros y ya incluye el IVA.</p>
+        <h3>Cargos exprés</h3>
+        <p>Son tres porcentajes, de 0 a 100:</p>
+        <ul class="bullets">
+          <li>Extra urgente, mismo día.</li>
+          <li>Extra urgente, día siguiente.</li>
+          <li>Urgente, en 2 días.</li>
+        </ul>
+        <p>Toque <span class="ui">Guardar</span>. El porcentaje entra en el total de la venta. La entrega regular sigue sin cargo.</p>
+        <h3>Servicios</h3>
+        <ol class="steps">
+          <li>Toque <span class="ui">Nuevo servicio</span>. Escriba nombre, categoría, unidad y precio. La unidad es pza (pieza), kg (kilo), par o m (metro).</li>
+          <li><span class="ui">Crear servicio</span> lo deja listo para la venta.</li>
+          <li><span class="ui">Editar</span> cambia nombre, categoría, unidad o precio.</li>
+          <li><span class="ui">Desactivar</span> lo oculta de la venta. <span class="ui">Activar</span> lo vuelve a mostrar.</li>
+          <li><span class="ui">Eliminar</span> pide <span class="ui">Confirmar</span>. <span class="ui">No</span> lo deja como está.</li>
+        </ol>
+        <p>Toque <span class="ui">Categoría</span> para ver solo un grupo. Los servicios desactivados se ven en esta lista con el borde punteado. En Venta no aparecen.</p>
+      </div>
+    </section>
+
+    <section class="card" id="admins" data-roles="admin">
+      <div class="stack">
+        <div>
+          <p class="eye">08 · Personal</p>
+          <h2>Administradores</h2>
+        </div>
+        <h3>Ancho de impresora</h3>
+        <p>Elija <span class="ui">58 mm</span> o <span class="ui">80 mm</span>, según el rollo de la térmica de ese aparato. El ticket se imprime a ese ancho. El ajuste queda solo en ese equipo.</p>
+        <h3>Nuevo usuario</h3>
+        <p>La persona puede entrar enseguida con su teléfono.</p>
+        <ol class="steps">
+          <li>Elija el rol. <span class="ui">Empleado</span> usa Venta, Órdenes, Clientes y Contabilidad. <span class="ui">Contador</span> solo abre Contabilidad. <span class="ui">Administrador</span> ve todo, incluido este módulo.</li>
+          <li>Escriba el teléfono de 10 dígitos.</li>
+          <li>Escriba la contraseña y repítala. Mínimo 8 caracteres.</li>
+          <li>Toque <span class="ui">Crear empleado</span>, <span class="ui">Crear contador</span> o <span class="ui">Crear administrador</span>, según el rol.</li>
+        </ol>
+        <h3>Quitar acceso</h3>
+        <p>En Personal con acceso, <span class="ui">Revocar</span> pide <span class="ui">Confirmar</span>. Esa persona ya no puede entrar. Las ventas que hizo siguen en el sistema.</p>
+      </div>
+    </section>
+
+    <section class="card" id="anexo-reembolso" data-roles="admin empleado">
+      <div class="stack">
+        <div>
+          <p class="eye">Anexo 1</p>
+          <h2>Cómo hacer un reembolso</h2>
+        </div>
+        <p>El reembolso devuelve todo el total de la orden, en efectivo, y solo una vez. Lo hacen el administrador y el empleado, desde la sucursal con la que entraron. No hay una pantalla aparte: el botón está dentro de Notas.</p>
+        <h3>Antes de empezar</h3>
+        <p>El botón <span class="ui">Reembolsar</span> solo aparece si se cumplen las tres cosas:</p>
+        <ul class="bullets">
+          <li>La orden es de la sucursal con la que entró. Una orden de otra sucursal no se devuelve en esta caja.</li>
+          <li>Ya se cobró en efectivo o con tarjeta. «Paga al recoger» y las órdenes viejas de transferencia no se reembolsan.</li>
+          <li>Tiene una nota, una foto o una nota del personal. Si no tiene ninguna, escriba la nota o tome la foto y guárdela. Entonces aparece el botón.</li>
+        </ul>
+        <p class="note">Si el cobro fue en efectivo y en Contabilidad esa orden ya tiene el PDF o el XML, el sistema no deja devolver el dinero. Con tarjeta, el PDF o el XML no bloquean el reembolso.</p>
+        <h3>Pasos</h3>
+        <ol class="steps">
+          <li>En Órdenes, busque el folio o lea el código QR del ticket.</li>
+          <li>Abra <span class="ui">Notas</span>.</li>
+          <li>Toque <span class="ui">Reembolsar</span>. La pantalla muestra el monto completo y cómo se había cobrado. El dinero sale siempre en efectivo, aunque el cliente haya pagado con tarjeta.</li>
+          <li><span class="ui">Cancelar</span> cierra ese aviso y no devuelve nada.</li>
+          <li>Toque otra vez <span class="ui">Reembolsar</span>. La pantalla pide confirmar. <span class="ui">Volver</span> regresa al aviso anterior.</li>
+          <li>Toque <span class="ui">Sí, devolver</span>. Entregue ese efectivo de la caja. La devolución queda fija y no se puede deshacer.</li>
+        </ol>
+        <h3>Qué queda después</h3>
+        <p>La orden pasa a Entregado y lleva la marca Reembolso. Si ya estaba entregada, se queda en esa lista con la misma marca. Para vender otra vez hay que abrir una orden nueva.</p>
+        <ul class="bullets">
+          <li>Si el cobro fue en efectivo, esa venta deja de contar en Reportes. Si estaba marcada para facturar, también sale de Contabilidad.</li>
+          <li>Si el cobro fue con tarjeta, la venta sigue contando en tarjeta y el efectivo sale de la caja. La terminal no se anula desde aquí.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const LEADS = {
+      admin: ["Administrador", "Ve todas las secciones. En cada una puede hacer todo lo que esa pantalla permite."],
+      empleado: ["Empleado", "Ve Venta, Órdenes, Clientes y Contabilidad. En esas secciones el uso es el mismo que el del administrador."],
+      contador: ["Contador", "Solo ve Contabilidad. Ahí el uso es el mismo que el del administrador."],
+    };
+
+    function applyRole(rol) {
+      if (!LEADS[rol]) rol = "admin";
+      document.body.dataset.rol = rol;
+      document.getElementById("rol-titulo").textContent = LEADS[rol][0];
+      document.getElementById("rol-texto").textContent = LEADS[rol][1];
+      document.querySelectorAll("[data-roles]").forEach((el) => {
+        el.hidden = !el.dataset.roles.split(" ").includes(rol);
+      });
+      document.querySelectorAll(".roles button").forEach((btn) => {
+        btn.setAttribute("aria-selected", btn.dataset.rol === rol ? "true" : "false");
+      });
+      history.replaceState(null, "", "#" + rol);
+    }
+
+    document.querySelectorAll(".roles button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyRole(btn.dataset.rol);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    const initial = location.hash.replace("#", "");
+    applyRole(LEADS[initial] ? initial : "admin");
+  </script>
+</body>
+</html>
