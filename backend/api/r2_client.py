@@ -17,7 +17,7 @@ from api.config import (
 GET_EXPIRES = 7 * 24 * 60 * 60
 PUT_EXPIRES = 10 * 60
 
-PAGE_ORIGIN = "https://tintoreria-francia.vercel.app"
+PAGE_ORIGIN = "https://tintoreria-francia.app"
 LOCAL_ORIGINS = ("http://localhost:3000", "http://127.0.0.1:3000")
 
 

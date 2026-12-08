@@ -88,7 +88,7 @@ Clientes, Contabilidad, Gastos, Inventario, Catálogo y Administradores no usan 
 
 Dos proyectos de Vercel. El frontend tiene la raíz en `frontend/`; el API, en `backend/`. `NEXT_PUBLIC_*` se inyecta en el build: cambiarlas exige un deploy nuevo del frontend. Las variables del API son de runtime.
 
-El API permite `http://localhost:3000` y previews `*.vercel.app`. Dominios propios se agregan con `CORS_EXTRA_ORIGINS`.
+El API permite `http://localhost:3000` y `https://tintoreria-francia.app`. Orígenes extra se agregan con `CORS_EXTRA_ORIGINS`.
 
 ## Calidad
 

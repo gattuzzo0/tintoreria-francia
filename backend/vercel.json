@@ -14,7 +14,7 @@
     {
       "source": "/api/orders/photos/:id/url",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.vercel.app" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.app" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type, Idempotency-Key" },
         { "key": "Access-Control-Allow-Credentials", "value": "true" },
@@ -24,7 +24,7 @@
     {
       "source": "/api/:a/:b/:c",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.vercel.app" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.app" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type, Idempotency-Key" },
         { "key": "Access-Control-Allow-Credentials", "value": "true" },
@@ -34,7 +34,7 @@
     {
       "source": "/api/:a/:b",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.vercel.app" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.app" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type, Idempotency-Key" },
         { "key": "Access-Control-Allow-Credentials", "value": "true" },
@@ -44,7 +44,7 @@
     {
       "source": "/api/:a",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.vercel.app" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://tintoreria-francia.app" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type, Idempotency-Key" },
         { "key": "Access-Control-Allow-Credentials", "value": "true" },
