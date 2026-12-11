@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { BrandMark } from "@/components/pos/brand-mark";
@@ -155,9 +154,9 @@ export function LoginForm() {
           Entrar
         </Button>
         <p className="text-center text-sm text-muted-foreground">
-          <Link href="/manual.html" className="underline-offset-4 hover:text-foreground hover:underline">
+          <a href="/manual.html" className="underline-offset-4 hover:text-foreground hover:underline">
             Manual de uso
-          </Link>
+          </a>
         </p>
       </form>
     </main>
