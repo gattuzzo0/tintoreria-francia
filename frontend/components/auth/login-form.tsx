@@ -155,9 +155,9 @@ export function LoginForm() {
           Entrar
         </Button>
         <p className="text-center text-sm text-muted-foreground">
-          <Link href="/manual.html" className="underline-offset-4 hover:text-foreground hover:underline">
+          <a href="/manual.html" className="underline-offset-4 hover:text-foreground hover:underline">
             Manual de uso
-          </Link>
+          </a>
         </p>
       </form>
     </main>

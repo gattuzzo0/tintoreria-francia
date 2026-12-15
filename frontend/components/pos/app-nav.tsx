@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
 import { BarChart3, BookOpen, ClipboardList, LayoutGrid, LogOut, Receipt, ShieldCheck, Tags, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { readBranch } from "@/lib/branches";
@@ -179,7 +178,7 @@ export function AppNav({ view, onNavigate }: { view: View; onNavigate: (v: View)
               </span>
             </div>
           )}
-          <Link
+          <a
             href="/manual.html"
             title="Manual de uso"
             className="inline-flex h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 md:h-8"
@@ -187,7 +186,7 @@ export function AppNav({ view, onNavigate }: { view: View; onNavigate: (v: View)
             <BookOpen className="size-4" aria-hidden />
             <span className="hidden xl:inline">Manual</span>
             <span className="sr-only xl:hidden">Manual de uso</span>
-          </Link>
+          </a>
           <button
             type="button"
             onClick={signOut}
