@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, Camera, ChevronDown, CircleAlert, CircleX, Loader2, Search, StickyNote, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { ArrowRight, Camera, ChevronDown, CircleAlert, CircleX, Loader2, Printer, Search, StickyNote, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getBranchInfo, readBranch } from "@/lib/branches";
+import { readBranch } from "@/lib/branches";
 import { formatDeliveryShort, formatHour } from "@/lib/delivery";
 import { fillingText } from "@/lib/fillings";
 import { lengthText } from "@/lib/lengths";
@@ -13,13 +13,16 @@ import { fetchOrder, fetchOrderPage } from "@/lib/pos-api";
 import { formatDate, formatDateTime, formatMoney, formatShortDate, PAYMENT_LABEL, STATUS_META, type Customer, type DeliveredOrder, type Order, type OrderStatus } from "@/lib/pos-data";
 import { cn } from "@/lib/utils";
 import { orderPhotoPng } from "@/lib/copy-order-photo";
-import { noteMessage, readyMessage, whatsappSendUrl } from "@/lib/whatsapp";
+import { noteMessage, whatsappSendUrl } from "@/lib/whatsapp";
+import { printMountedTicket } from "@/lib/print-ticket";
+import { readTicketWidthMm, subscribeTicketWidth, ticketContentWidthMm, type TicketWidthMm } from "@/lib/ticket-width";
 import { GarmentColorMark } from "./color-revolver";
 import { customerFiscal } from "./fiscal-form";
 import { InvoiceDialog, type InvoiceResult } from "./invoice-dialog";
 import { OrderNotesDialog } from "./order-notes-dialog";
 import { OrderPhoto } from "./order-photo";
 import { OrderQrScanDialog } from "./order-qr-scan-dialog";
+import { PrintableTicket } from "./printable-ticket";
 import { usePos } from "./pos-provider";
 
 const COLUMNS: OrderStatus[] = ["recibido", "proceso", "listo", "entregado"];
@@ -66,6 +69,7 @@ export function OrdersBoard() {
   if (fetchedKey !== fetchKey) {
     setFetchedKey(fetchKey);
     setLoadError(null);
+    setLoadingMore(false);
     const hit = cachedPage(page, query);
     if (hit) {
       setRows(hit.orders);
@@ -91,10 +95,10 @@ export function OrdersBoard() {
 
   useEffect(() => {
     const branch = readBranch();
-    const id = ++requestId.current;
     if (!branch) return;
     const key = ordersCacheKey(branch, page, query);
     if (readOrdersCache(key)) return;
+    const id = ++requestId.current;
     void withAuth((token) => fetchOrderPage(token, { status: page, branch, q: query || undefined }))
       .then((res) => {
         if (requestId.current !== id) return;
@@ -125,30 +129,28 @@ export function OrdersBoard() {
     if (!branch || !hasMore || loading || loadingMoreRef.current) return;
     const before = page === "entregado" ? deliveredRows.at(-1)?.folio : rows.at(-1)?.folio;
     if (!before) return;
-    const id = requestId.current;
+    const listId = requestId.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     void withAuth((token) => fetchOrderPage(token, { status: page, branch, before, q: query || undefined }))
       .then((res) => {
-        if (requestId.current !== id) return;
-        const added = res.orders.length + res.delivered.length;
+        if (requestId.current !== listId) return;
         const orders = mergeByFolio(rows, res.orders);
         const delivered = mergeByFolio(deliveredRows, res.delivered);
-        const more = res.hasMore && added > 0;
+        const grew = orders.length > rows.length || delivered.length > deliveredRows.length;
+        const more = res.hasMore && grew;
         setRows(orders);
         setDeliveredRows(delivered);
         setHasMore(more);
         if (branch) writeOrdersCache(ordersCacheKey(branch, page, query), { orders, delivered, hasMore: more });
       })
       .catch((err: unknown) => {
-        if (requestId.current !== id) return;
+        if (requestId.current !== listId) return;
         setLoadError(err instanceof Error ? err.message : "No se pudieron leer más órdenes.");
       })
       .finally(() => {
-        if (requestId.current === id) {
-          loadingMoreRef.current = false;
-          setLoadingMore(false);
-        }
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
       });
   }, [deliveredRows, hasMore, loading, page, query, rows, withAuth]);
 
@@ -182,7 +184,6 @@ export function OrdersBoard() {
 
   const toggle = (folio: number) => setExpanded((f) => (f === folio ? null : folio));
   const noMatch = query.length > 0 && !loading && (page === "entregado" ? deliveredRows.length === 0 : rows.length === 0);
-  const active = summary.recibido + summary.proceso + summary.listo;
 
   const completeDelivery = async (order: Order, result: InvoiceResult) => {
     if (!result.payment) throw new Error("Elige un método de pago.");
@@ -323,16 +324,6 @@ export function OrdersBoard() {
             <Camera aria-hidden />
           </Button>
         </div>
-        <dl className="flex gap-8 font-mono">
-          <div>
-            <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Activas</dt>
-            <dd className="text-lg">{active}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Por cobrar</dt>
-            <dd className="text-lg">{formatMoney(summary.receivableCents)}</dd>
-          </div>
-        </dl>
       </div>
 
       <div className="relative overflow-hidden">
@@ -482,6 +473,7 @@ function OrderPage({
 }) {
   const [shareError, setShareError] = useState<{ folio: number; message: string } | null>(null);
   const [confirmStart, setConfirmStart] = useState<Order | null>(null);
+  const [printOrder, setPrintOrder] = useState<Order | null>(null);
   const list = orders.filter((o) => o.status === status);
   const requestAdvance = (order: Order, next: OrderStatus) => {
     if (order.status === "recibido" && next === "proceso" && hasOrderNote(order)) {
@@ -548,19 +540,6 @@ function OrderPage({
                                     {pieces} {pieces === 1 ? "prenda" : "prendas"}
                                   </span>
                                 </button>
-                                {o.status === "listo" && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="shrink-0"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onNotes(o.folio);
-                                    }}
-                                  >
-                                    <StickyNote aria-hidden /> Notas
-                                  </Button>
-                                )}
                                 <button
                                   type="button"
                                   aria-expanded={isOpen}
@@ -642,19 +621,28 @@ function OrderPage({
                             ))}
                           </div>
                         )}
-                        {!detailsOnly && (
                         <div className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2">
-                          {!detailsOnly && <span className="font-mono text-sm">{formatMoney(o.totalCents)}</span>}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPrintOrder(o);
+                            }}
+                          >
+                            <Printer aria-hidden /> Imprimir
+                          </Button>
                           {!detailsOnly && (
-                            <span
-                              className={cn(
-                                "font-mono text-[10px] uppercase tracking-[0.12em]",
-                                o.payment === "pendiente" ? "text-destructive" : "text-muted-foreground",
-                              )}
-                            >
-                              {PAYMENT_LABEL[o.payment]}
-                            </span>
-                          )}
+                          <>
+                          <span className="font-mono text-sm">{formatMoney(o.totalCents)}</span>
+                          <span
+                            className={cn(
+                              "font-mono text-[10px] uppercase tracking-[0.12em]",
+                              o.payment === "pendiente" ? "text-destructive" : "text-muted-foreground",
+                            )}
+                          >
+                            {PAYMENT_LABEL[o.payment]}
+                          </span>
                           {o.status === "proceso" && meta.next && (
                             <label
                               className="ml-auto inline-flex shrink-0 cursor-pointer items-center gap-2"
@@ -676,24 +664,20 @@ function OrderPage({
                               </span>
                             </label>
                           )}
-                          {o.status !== "listo" && (
-                            <span className={cn("inline-flex items-center gap-2", o.status !== "proceso" && "ml-auto")}>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onNotes(o.folio);
-                                }}
-                              >
-                                <StickyNote aria-hidden /> Notas
-                              </Button>
-                            </span>
-                          )}
+                          <span className={cn("inline-flex shrink-0 items-center gap-2", o.status !== "proceso" && "ml-auto")}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNotes(o.folio);
+                              }}
+                            >
+                              <StickyNote aria-hidden /> Notas
+                            </Button>
                           {o.status === "listo" && meta.next && (
                             <Button
                               size="sm"
-                              className="ml-auto"
                               disabled={pending === o.folio}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -702,31 +686,6 @@ function OrderPage({
                             >
                               {meta.action} <ArrowRight aria-hidden />
                             </Button>
-                          )}
-                          {o.status === "listo" && (
-                            <button
-                              type="button"
-                              disabled={!customer?.phone}
-                              title={customer?.phone ? "Avisar por WhatsApp" : "Sin teléfono"}
-                              aria-label={`Avisar por WhatsApp que la orden ${o.folio} está lista`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!customer?.phone) return;
-                                const branch = getBranchInfo(o.branch);
-                                window.location.href = whatsappSendUrl(
-                                  customer.phone,
-                                  readyMessage(
-                                    customer.name,
-                                    o.folio,
-                                    { branch: o.branch, hours: branch?.hours },
-                                    o.payment === "pendiente" ? formatMoney(o.totalCents) : undefined,
-                                  ),
-                                );
-                              }}
-                              className="inline-flex size-8 shrink-0 items-center justify-center p-0 outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-40"
-                            >
-                              <WhatsAppMark className="size-full" />
-                            </button>
                           )}
                           {meta.next && o.status !== "listo" && o.status !== "proceso" && (
                             <Button
@@ -741,8 +700,10 @@ function OrderPage({
                               {meta.action} <ArrowRight aria-hidden />
                             </Button>
                           )}
+                          </span>
+                          </>
+                          )}
                         </div>
-                        )}
                         {(shareError?.folio === o.folio || error?.folio === o.folio) && (
                           <p role="alert" className="mt-2 text-xs text-destructive">
                             {shareError?.folio === o.folio ? shareError.message : error?.message}
@@ -752,6 +713,9 @@ function OrderPage({
         );
       })}
     </ul>
+    {printOrder && (
+      <TicketPrint order={printOrder} customer={getCustomer(printOrder.customerId)} onDone={() => setPrintOrder(null)} />
+    )}
     <ClientNoteConfirmDialog
       open={confirmStart !== null}
       folio={confirmStart?.folio ?? 0}
@@ -1010,5 +974,45 @@ function WhatsAppMark({ className = "size-5" }: { className?: string }) {
     <span className={cn("relative block", className)}>
       <Image src="/whatsapp.png" alt="" fill sizes="50px" />
     </span>
+  );
+}
+
+const ticketWidthServer = () => 58 as TicketWidthMm;
+
+function TicketPrint({
+  order,
+  customer,
+  onDone,
+}: {
+  order: Order;
+  customer: Customer | undefined;
+  onDone: () => void;
+}) {
+  const widthMm = useSyncExternalStore(subscribeTicketWidth, readTicketWidthMm, ticketWidthServer);
+  const done = useRef(onDone);
+
+  useEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    let cancel = false;
+    const frame = requestAnimationFrame(() => {
+      if (!cancel) printMountedTicket(() => done.current(), () => cancel);
+    });
+    return () => {
+      cancel = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [order]);
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed top-0 -left-[10000px]"
+      style={{ width: `${ticketContentWidthMm(widthMm)}mm` }}
+    >
+      <PrintableTicket order={order} customer={customer} widthMm={widthMm} />
+    </div>
   );
 }

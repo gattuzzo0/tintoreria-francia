@@ -5,7 +5,7 @@ import { Mail, Phone, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiHttpError } from "@/lib/api-client";
 import { fetchCustomerStats, type CustomerStat } from "@/lib/pos-api";
-import { formatMoney, type Customer } from "@/lib/pos-data";
+import { type Customer } from "@/lib/pos-data";
 import { readBranch } from "@/lib/branches";
 import { cn } from "@/lib/utils";
 import {
@@ -284,15 +284,12 @@ export function CustomersView({
               <th scope="col" className="px-4 py-3 text-right font-normal">
                 Órdenes
               </th>
-              <th scope="col" className="hidden px-4 py-3 text-right font-normal sm:table-cell">
-                Total
-              </th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
                   Sin clientes que coincidan con la búsqueda.
                 </td>
               </tr>
@@ -301,7 +298,6 @@ export function CustomersView({
                 const stat = stats.get(c.id);
                 const orderCount = stat?.orders ?? 0;
                 const activeCount = stat?.active ?? 0;
-                const spent = stat?.spentCents ?? 0;
                 return (
                   <tr key={c.id} className={cn(c.id === newId && "bg-accent/60")}>
                     <td className="px-4 py-3">
@@ -336,7 +332,6 @@ export function CustomersView({
                       <span className="font-mono">{orderCount}</span>
                       <span className="block text-xs text-muted-foreground">{activeCount} activas</span>
                     </td>
-                    <td className="hidden px-4 py-3 text-right font-mono sm:table-cell">{formatMoney(spent)}</td>
                   </tr>
                 );
               })
