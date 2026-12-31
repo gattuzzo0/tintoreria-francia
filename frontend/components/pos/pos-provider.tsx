@@ -8,6 +8,7 @@ import { readBranch } from "@/lib/branches";
 import { DEFAULT_RUSH_RATES, deliveryOn, rushPct, type RushRates } from "@/lib/delivery";
 import { linePrice } from "@/lib/fillings";
 import { lineKey, parseLineKey } from "@/lib/garment-colors";
+import { piecesInName } from "@/lib/garment-pieces";
 import { clearOrdersCache } from "@/lib/orders-board-cache";
 import { clearReportsCache } from "@/lib/reports-cache";
 import {
@@ -206,6 +207,7 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         unit: service.unit,
         unitPriceCents: linePrice(service.priceCents, parsed.fill, parsed.length, parsed.pressOnly),
         qty,
+        pieces: service.pieces >= 1 ? service.pieces : piecesInName(service.name),
         color: parsed.color,
         fill: parsed.fill,
         length: parsed.length,

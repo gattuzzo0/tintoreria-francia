@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Guía: migrar un proyecto de Supabase compartido a uno propio</title>
+  <style>
+    :root {
+      --bg: #f7f4ee;
+      --card: #fffdf8;
+      --ink: #2c2824;
+      --muted: #6b645c;
+      --line: #e4ddd2;
+      --accent: #8a4b55;
+      --ok: #2f5d3a;
+      --warn: #8a5a12;
+      --code: #1f1c19;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    header, main, footer { max-width: 980px; margin: 0 auto; padding: 1.25rem 1.25rem 0; }
+    header { padding-top: 2rem; }
+    h1 { font-size: 1.8rem; margin: 0 0 0.4rem; }
+    h2 { font-size: 1.3rem; margin: 2rem 0 0.6rem; border-bottom: 1px solid var(--line); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; margin: 1.3rem 0 0.4rem; }
+    p, li { color: var(--ink); }
+    .lead { color: var(--muted); }
+    nav ol { padding-left: 1.2rem; }
+    nav a { color: var(--accent); }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.2rem 1.1rem 1rem;
+      margin: 1rem 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.94rem; margin: 0.6rem 0 1rem; }
+    th, td { border: 1px solid var(--line); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
+    th { background: #f3eee6; }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { background: #f1ebe3; padding: 0.08rem 0.28rem; border-radius: 4px; }
+    pre {
+      background: var(--code);
+      color: #f6f1ea;
+      padding: 0.85rem 1rem;
+      overflow: auto;
+      border-radius: 8px;
+      font-size: 0.86rem;
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+    .note, .warn, .ok {
+      border-left: 4px solid var(--accent);
+      padding: 0.55rem 0.8rem;
+      background: #faf6f1;
+      margin: 0.8rem 0;
+    }
+    .warn { border-color: var(--warn); }
+    .ok { border-color: var(--ok); }
+    .wild { font-family: Consolas, "Courier New", monospace; }
+    footer { color: var(--muted); padding-bottom: 2.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Guía para migrar Supabase y apuntar Vercel</h1>
+    <p class="lead">
+      Esta guía documenta, paso a paso, lo que se hizo para sacar Tintorería Francia
+      del proyecto compartido <strong>intelectia</strong> y dejarlo en el proyecto
+      <strong>produccion</strong>. El objetivo es repetirlo en otro proyecto sin ayuda.
+      Ningún secreto real aparece aquí: cada credencial va con comodín.
+    </p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Índice</h2>
+      <nav>
+        <ol>
+          <li><a href="#alcance">Qué se migró y qué no</a></li>
+          <li><a href="#porque">Por qué separar</a></li>
+          <li><a href="#decisiones">Decisiones que hay que cerrar antes</a></li>
+          <li><a href="#credenciales">Todas las credenciales, con comodines</a></li>
+          <li><a href="#donde">Dónde se saca cada credencial</a></li>
+          <li><a href="#prep">Preparar el proyecto destino</a></li>
+          <li><a href="#cli">Login de CLI y herramientas</a></li>
+          <li><a href="#dbpass">Passwords de Database</a></li>
+          <li><a href="#conexion">Cómo conectarse a Postgres</a></li>
+          <li><a href="#inspeccion">Inspeccionar origen y destino</a></li>
+          <li><a href="#copia">Copiar schema, Auth y datos</a></li>
+          <li><a href="#exponer">Exponer el schema y probar PostgREST</a></li>
+          <li><a href="#local">Apuntar solo la PC local y probar login</a></li>
+          <li><a href="#limpieza">Dejar el schema limpio, si aplica</a></li>
+          <li><a href="#vercel">Apuntar Vercel al proyecto nuevo</a></li>
+          <li><a href="#verificar">Verificar el sitio en vivo</a></li>
+          <li><a href="#rollback">Rollback</a></li>
+          <li><a href="#errores">Errores que salieron y cómo se resolvieron</a></li>
+          <li><a href="#checklist">Checklist final</a></li>
+        </ol>
+      </nav>
+    </section>
+
+    <section id="alcance">
+      <h2>1. Qué se migró y qué no</h2>
+      <p>
+        El origen era un proyecto Supabase compartido con otras apps. Un dump
+        completo habría copiado esas apps al destino. Por eso se copió solo lo de esta aplicación.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Pieza</th><th>Qué se hizo</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Schema de negocio <code>tintoreria_francia</code></td><td>Se creó en el destino y se copiaron tablas, funciones, grants y RLS.</td></tr>
+          <tr><td>Datos de esas tablas</td><td>Se copiaron. Después, en este caso, se vaciaron los datos de operación porque producción aún no había arrancado.</td></tr>
+          <tr><td>Staff en <code>auth.users</code> y <code>auth.identities</code></td><td>Solo los UUID que esta app referencia. Mismos UUID y mismos hashes de password.</td></tr>
+          <tr><td>Sesiones y refresh tokens</td><td>No se copiaron. El destino tiene JWT Secret nuevo: todo el mundo vuelve a entrar.</td></tr>
+          <tr><td>Otros schemas y otros usuarios de intelectia</td><td>No se tocaron. intelectia quedó intacto como respaldo.</td></tr>
+          <tr><td>Fotos, PDF y XML</td><td>Viven en Cloudflare R2. Postgres solo guarda la llave del objeto. R2 no se mueve con Supabase. Las variables <code>R2_*</code> no se cambian.</td></tr>
+          <tr><td>Vercel</td><td>Al final se cambiaron las variables de Supabase y se redesplegaron frontend y API.</td></tr>
+        </tbody>
+      </table>
+      <div class="note">
+        Login de esta app: el personal escribe un teléfono de 10 dígitos. El frontend lo convierte
+        en el correo técnico <code>##########@usuarios.tintoreriafrancia.local</code> y llama
+        <code>signInWithPassword</code>. El rol no sale del JWT: sale de
+        <code>tintoreria_francia.profiles</code> vía <code>GET /api/me</code>.
+        <code>profiles.id</code> es FK a <code>auth.users.id</code>. Si el UUID cambia, el staff no entra.
+      </div>
+    </section>
+
+    <section id="porque">
+      <h2>2. Por qué separar</h2>
+      <p>El schema propio ya aísla las tablas. Lo que seguía compartido era Auth, CPU, backups, llaves y el dashboard.</p>
+      <ul>
+        <li>Una pausa, un restore o un SQL malo en el proyecto compartido tumba también esta caja.</li>
+        <li>El staff vive en el mismo <code>auth.users</code> que las otras apps. Administradores lista usuarios con <code>list_users(per_page=1000)</code>; si las otras apps llenan esa página, un teléfono de staff puede no aparecer.</li>
+        <li>Restaurar el proyecto compartido para salvar otra app regresaría también folios, cobros y clientes de esta.</li>
+        <li>Un pico de otra app come CPU y conexiones del mismo Postgres.</li>
+        <li>Rotar <code>service_role</code> o el JWT Secret deja de romper todas las apps a la vez.</li>
+        <li>Teléfonos, RFC y ficha fiscal quedan en un proyecto cuyo único dueño es esta app.</li>
+      </ul>
+      <p>Separar no mueve R2 y no acelera la app por sí solo. El costo es otro proyecto, otras llaves y esta migración.</p>
+    </section>
+
+    <section id="decisiones">
+      <h2>3. Decisiones que hay que cerrar antes</h2>
+      <ol>
+        <li>Copiar datos reales, no solo el schema vacío.</li>
+        <li>Copiar solo el schema de esta app y solo el staff que esta app referencia.</li>
+        <li>Conservar UUID y hashes de password, para que el personal entre con la misma clave.</li>
+        <li>Crear el proyecto destino en la misma región que el origen. Aquí: origen en <code>us-east-1</code>; el destino se había creado primero en <code>us-west-2</code> y se recreó en <code>us-east-1</code>.</li>
+        <li>Usar el JWT Secret nuevo del destino. No reutilizar el del origen.</li>
+        <li>Dejar el proyecto origen intacto. No borrarlo: es compartido y sirve de respaldo.</li>
+        <li>No pegar llaves nuevas en Vercel hasta que el destino esté copiado, el schema expuesto y el login local funcione.</li>
+        <li>Si la caja ya vende: cerrar caja, dump fresco el día del corte. En este caso producción aún no había arrancado, así que no hubo freeze de caja.</li>
+        <li>Si hay datos de prueba y la tienda aún no opera: después del login local se pueden vaciar órdenes, clientes, gastos e inventario, y dejar catálogo, tarifas y staff.</li>
+      </ol>
+    </section>
+
+    <section id="credenciales">
+      <h2>4. Todas las credenciales, con comodines</h2>
+      <p>
+        Hay que reunir <strong>todas</strong> estas. Si falta una, un paso se detiene.
+        Los valores reales no van en git, ni en esta guía, ni en capturas.
+      </p>
+
+      <h3>4.1 Cuentas y sesiones, no son llaves de la app</h3>
+      <table>
+        <thead>
+          <tr><th>Credencial</th><th>Comodín</th><th>Para qué</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Cuenta del dashboard de Supabase</td><td><span class="wild">TU_EMAIL_SUPABASE</span> / <span class="wild">********</span></td><td>Crear proyecto, reset de password de Database, exponer schema, copiar API keys y JWT Secret.</td></tr>
+          <tr><td>Token de <code>npx supabase login</code></td><td><span class="wild">********</span></td><td>Listar proyectos y leer API keys por CLI. El login lo corre una persona: la CLI abre el navegador.</td></tr>
+          <tr><td>Cuenta / token de Vercel CLI</td><td><span class="wild">********</span></td><td>Listar env, cambiar env, redeploy. En esta máquina: <code>vercel whoami</code> y scope del equipo.</td></tr>
+          <tr><td>Password de la cuenta de Supabase</td><td><span class="wild">********</span></td><td>No es la password de Database. No sirve para <code>psql</code>.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>4.2 Identificadores del proyecto, no secretos, pero hay que copiarlos bien</h3>
+      <table>
+        <thead>
+          <tr><th>Dato</th><th>Comodín origen</th><th>Comodín destino</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Nombre en el dashboard</td><td><span class="wild">NOMBRE_ORIGEN</span></td><td><span class="wild">NOMBRE_DESTINO</span></td></tr>
+          <tr><td>Project ref</td><td><span class="wild">REF_ORIGEN</span></td><td><span class="wild">REF_DESTINO</span></td></tr>
+          <tr><td>Región</td><td><span class="wild">REGION_ORIGEN</span></td><td><span class="wild">REGION_DESTINO</span></td></tr>
+          <tr><td>Host directo</td><td><span class="wild">db.REF_ORIGEN.supabase.co</span></td><td><span class="wild">db.REF_DESTINO.supabase.co</span></td></tr>
+          <tr><td>Project URL</td><td><span class="wild">https://REF_ORIGEN.supabase.co</span></td><td><span class="wild">https://REF_DESTINO.supabase.co</span></td></tr>
+        </tbody>
+      </table>
+      <p>En esta corrida el origen se llamaba intelectia y el destino produccion. En otro proyecto sustituye nombres y refs. No copies refs de memoria: sácalos de <code>npx supabase projects list</code> o de Settings → General.</p>
+
+      <h3>4.3 Passwords de Database</h3>
+      <table>
+        <thead>
+          <tr><th>Nombre en el archivo de trabajo</th><th>Comodín</th><th>De qué proyecto</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>OLD_DB_PASSWORD</code></td><td><span class="wild">********</span></td><td>Password de Database del origen. No es la password de tu cuenta.</td></tr>
+          <tr><td><code>NEW_DB_PASSWORD</code></td><td><span class="wild">********</span></td><td>Password de Database del destino. Se guarda al crear el proyecto. Si se pierde, Reset database password. En un destino vacío el reset no rompe nada.</td></tr>
+        </tbody>
+      </table>
+      <div class="warn">
+        El dashboard no vuelve a mostrar la password de Database. Si no la recuerdas, prueba una candidata con una sola conexión.
+        No adivines en bucle. Reset en el origen solo si ninguna candidata entra: otras apps del mismo proyecto pueden usar esa password en un <code>DATABASE_URL</code>.
+        Esta app no usa la password de Database en runtime: usa URL + anon + service_role + JWT.
+      </div>
+
+      <h3>4.4 Cadenas de conexión</h3>
+      <p>Si la password trae <code>@</code>, <code>#</code>, <code>*</code> u otros símbolos, URL-encódala dentro de la cadena.</p>
+      <pre><code># Session pooler, puerto 5432. Usuario = postgres.REF
+postgresql://postgres.REF_ORIGEN:********@HOST_POOLER_ORIGEN:5432/postgres
+postgresql://postgres.REF_DESTINO:********@HOST_POOLER_DESTINO:5432/postgres
+
+# Directa, usuario = postgres. En Windows a menudo falla por IPv6.
+postgresql://postgres:********@db.REF_ORIGEN.supabase.co:5432/postgres
+postgresql://postgres:********@db.REF_DESTINO.supabase.co:5432/postgres</code></pre>
+      <p>
+        El host del pooler no se inventa. Sale del botón <strong>Connect</strong> → Session pooler.
+        Puede ser <code>aws-0-REGION.pooler.supabase.com</code> o <code>aws-1-REGION.pooler.supabase.com</code>.
+        No uses el pooler de transaction, puerto <code>6543</code>, para dump ni restore.
+      </p>
+      <p>En esta corrida:</p>
+      <ul>
+        <li>Origen: el pooler que entró fue <code>aws-1-us-east-1.pooler.supabase.com:5432</code>, usuario <code>postgres.REF_ORIGEN</code>.</li>
+        <li>Destino: el pooler no encontró el tenant en <code>aws-0</code> ni en <code>aws-1</code>. Entró la directa <code>db.REF_DESTINO.supabase.co</code>, usuario <code>postgres</code>.</li>
+      </ul>
+
+      <h3>4.5 Llaves de API del destino</h3>
+      <table>
+        <thead>
+          <tr><th>Nombre de trabajo</th><th>Comodín</th><th>Dónde termina</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>NEW_SUPABASE_URL</code></td><td><span class="wild">https://REF_DESTINO.supabase.co</span></td><td>Frontend y API. Tiene que ser el mismo proyecto en los dos.</td></tr>
+          <tr><td><code>NEW_ANON_KEY</code></td><td><span class="wild">eyJ********anon********</span> o <span class="wild">sb_publishable_********</span></td><td>Solo frontend. Es pública por diseño, pero igual no se pega en git con el valor real de un proyecto privado de trabajo.</td></tr>
+          <tr><td><code>NEW_SERVICE_ROLE_KEY</code></td><td><span class="wild">eyJ********service_role********</span> o <span class="wild">sb_secret_********</span></td><td>Solo API. Nunca en el frontend, nunca en <code>NEXT_PUBLIC_*</code>, nunca en logs.</td></tr>
+          <tr><td><code>NEW_JWT_SECRET</code></td><td><span class="wild">********</span></td><td>Solo API. Legacy JWT Secret del destino. No pulses Change / Rotate durante la migración.</td></tr>
+        </tbody>
+      </table>
+      <div class="note">
+        Aviso del dashboard: las llaves legacy <code>anon</code> / <code>service_role</code> (empiezan con <code>eyJ</code>) se retiran a principios de 2027.
+        Equivalencia: <code>anon</code> → publishable; <code>service_role</code> → secret.
+        Esta app todavía lee <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> y <code>SUPABASE_SERVICE_ROLE_KEY</code>.
+        En esta migración se usaron las legacy. El cambio a publishable/secret es un paso posterior, con prueba de login y <code>/api/me</code>.
+      </div>
+
+      <h3>4.6 Archivo local de trabajo, gitignorado</h3>
+      <p>Se usó <code>backend/.env.migrate</code>. El <code>.gitignore</code> ya ignora <code>.env*</code>. Nunca se commitea.</p>
+      <pre><code>OLD_DB_PASSWORD=********
+NEW_DB_PASSWORD=********
+NEW_SUPABASE_URL=https://REF_DESTINO.supabase.co
+NEW_ANON_KEY=********
+NEW_SERVICE_ROLE_KEY=********
+NEW_JWT_SECRET=********</code></pre>
+
+      <h3>4.7 Env local de la app</h3>
+      <p><code>backend/.env</code> (runtime de la API):</p>
+      <pre><code>SUPABASE_URL=https://REF_DESTINO.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=********
+SUPABASE_JWT_SECRET=********
+R2_ACCOUNT_ID=********
+R2_ACCESS_KEY_ID=********
+R2_SECRET_ACCESS_KEY=********
+R2_BUCKET_NAME=********</code></pre>
+      <p><code>frontend/.env.local</code> (build / dev del frontend):</p>
+      <pre><code>NEXT_PUBLIC_SUPABASE_URL=https://REF_DESTINO.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=********
+NEXT_PUBLIC_API_URL=</code></pre>
+      <p>
+        En local, <code>NEXT_PUBLIC_API_URL</code> vacío: Next reenvía <code>/api</code> a <code>http://127.0.0.1:8000</code>.
+        Antes de cambiar, se respaldó el env viejo en <code>backend/.env.intelectia.bak</code> y
+        <code>frontend/.env.local.intelectia.bak</code>. Esos respaldos también llevan secretos: no van a git.
+      </p>
+      <p>La API también acepta alias: <code>supabase_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>supabase_SUPABASE_SERVICE_ROLE_KEY</code>, <code>JWT_SECRET</code>. En Vercel de este proyecto los nombres vivos eran los de la tabla de abajo.</p>
+
+      <h3>4.8 Variables de Vercel</h3>
+      <table>
+        <thead>
+          <tr><th>Proyecto Vercel</th><th>Variable</th><th>Comodín del valor nuevo</th><th>Entornos</th><th>¿Se cambia?</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Frontend</td><td><code>NEXT_PUBLIC_SUPABASE_URL</code></td><td><span class="wild">https://REF_DESTINO.supabase.co</span></td><td>Production y Preview</td><td>Sí</td></tr>
+          <tr><td>Frontend</td><td><code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code></td><td><span class="wild">********</span></td><td>Production y Preview</td><td>Sí</td></tr>
+          <tr><td>Frontend</td><td><code>NEXT_PUBLIC_API_URL</code></td><td><span class="wild">https://URL_PUBLICA_DEL_API</span></td><td>Production</td><td>No. El API no cambia de dominio.</td></tr>
+          <tr><td>API</td><td><code>SUPABASE_URL</code></td><td><span class="wild">https://REF_DESTINO.supabase.co</span></td><td>Production y Preview</td><td>Sí</td></tr>
+          <tr><td>API</td><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td><span class="wild">********</span></td><td>Production y Preview</td><td>Sí</td></tr>
+          <tr><td>API</td><td><code>SUPABASE_JWT_SECRET</code></td><td><span class="wild">********</span></td><td>Production y Preview</td><td>Sí</td></tr>
+          <tr><td>API</td><td><code>R2_ACCOUNT_ID</code></td><td><span class="wild">********</span></td><td>Production</td><td>No</td></tr>
+          <tr><td>API</td><td><code>R2_ACCESS_KEY_ID</code></td><td><span class="wild">********</span></td><td>Production</td><td>No</td></tr>
+          <tr><td>API</td><td><code>R2_SECRET_ACCESS_KEY</code></td><td><span class="wild">********</span></td><td>Production</td><td>No</td></tr>
+          <tr><td>API</td><td><code>R2_BUCKET_NAME</code></td><td><span class="wild">********</span></td><td>Production</td><td>No</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Frontend y API son dos proyectos Vercel distintos. En este repo: frontend con raíz <code>frontend/</code>, API con raíz <code>backend/</code>.
+        Las <code>NEXT_PUBLIC_*</code> entran en el build: cambiarlas exige redeploy del frontend.
+      </p>
+
+      <h3>4.9 Passwords del personal</h3>
+      <p>
+        No se listan ni se resetean. Viajan dentro de <code>auth.users.encrypted_password</code>.
+        El hash se copia. El personal entra con la misma password de siempre.
+        Esas filas son secreto: el dump no se sube a git ni se deja en Descargas.
+      </p>
+    </section>
+
+    <section id="donde">
+      <h2>5. Dónde se saca cada credencial</h2>
+      <ol>
+        <li><strong>Project URL y ref:</strong> dashboard del proyecto → Settings → General, o el botón Connect. La URL es <code>https://REF.supabase.co</code>.</li>
+        <li><strong>anon y service_role:</strong> Settings → API Keys. Si hay pestaña legacy: <code>anon</code> <code>public</code> y <code>service_role</code> <code>secret</code>. Si solo hay llaves nuevas: publishable y secret. <code>anon</code> puede ir al frontend. <code>service_role</code> solo al backend.</li>
+        <li><strong>JWT Secret:</strong> Settings → JWT Keys → pestaña Legacy JWT Secret. Copiar. No pulsar Change / Rotate. La CLI de esta corrida no devolvía ese secreto.</li>
+        <li><strong>Password de Database:</strong> se definió al crear el proyecto. Connect muestra usuario y host, no la password. Si no la tienes, Reset database password.</li>
+        <li><strong>Host del pooler:</strong> Connect → Session pooler, puerto 5432. Copia host y usuario tal cual.</li>
+        <li><strong>R2:</strong> no se sacan de nuevo. Ya están en el proyecto Vercel del API. No se tocan en esta migración.</li>
+        <li><strong>URL pública del API:</strong> ya está en <code>NEXT_PUBLIC_API_URL</code> del frontend. No se cambia al mover Supabase.</li>
+      </ol>
+      <p>La CLI, con login hecho, puede listar keys:</p>
+      <pre><code>npx supabase projects list
+npx supabase projects api-keys --remote=REF_DESTINO --output json</code></pre>
+      <p>Esa salida contiene secretos. No la pegues en un chat ni la dejes en un archivo del repo.</p>
+    </section>
+
+    <section id="prep">
+      <h2>6. Preparar el proyecto destino</h2>
+      <ol>
+        <li>Si el destino está vacío y en otra región, bórralo y créalo de nuevo en la región del origen. Guarda la password de Database en el momento.</li>
+        <li>Espera a que el status pase de <code>COMING_UP</code> a <code>ACTIVE_HEALTHY</code>. Recién creado, Postgres todavía no acepta copia.</li>
+        <li>Authentication → Providers → Email: encendido.</li>
+        <li>Apaga el signup público. El personal lo crea un admin, no un registro abierto.</li>
+        <li>Deja el JWT Secret nuevo. No copies el del origen.</li>
+        <li>Todavía no cambies Vercel ni el <code>.env</code> de la app.</li>
+      </ol>
+      <p>El schema expuesto se hace <strong>después</strong> de crear las tablas. Si lo expones antes, no pasa nada grave, pero la API aún no tiene qué leer.</p>
+    </section>
+
+    <section id="cli">
+      <h2>7. Login de CLI y herramientas</h2>
+      <p>En tu terminal, no en un chat:</p>
+      <pre><code>npx supabase login
+npx supabase projects list
+vercel whoami
+python --version
+python -m pip install psycopg2-binary</code></pre>
+      <p>
+        Lo ideal es tener <code>psql</code> y <code>pg_dump</code>. En esta máquina no estaban.
+        Se intentó <code>winget install PostgreSQL.PostgreSQL.17</code> y la instalación se canceló.
+        La copia se hizo con Python y <code>psycopg2</code>, leyendo las passwords de <code>backend/.env.migrate</code>.
+      </p>
+      <p>Comprueba también que Docker no es obligatorio si vas por Python. Aquí Docker no estaba en uso.</p>
+    </section>
+
+    <section id="dbpass">
+      <h2>8. Passwords de Database</h2>
+      <ol>
+        <li>Crea <code>backend/.env.migrate</code> con <code>OLD_DB_PASSWORD</code> y <code>NEW_DB_PASSWORD</code>.</li>
+        <li><code>OLD_DB_PASSWORD</code> es la del origen. <code>NEW_DB_PASSWORD</code> es la del destino. No las intercambies.</li>
+        <li>Prueba una conexión. Si falla, el mensaje útil es “password authentication failed” o “tenant not found”, no imprimas la password.</li>
+        <li>Si el origen rechaza la candidata, prueba otra. Si no hay otra, Reset database password del origen, sabiendo el riesgo para otras apps.</li>
+        <li>Cuando las dos passwords entren, recién entonces copia.</li>
+      </ol>
+      <p>Script mínimo de prueba, sin imprimir secretos:</p>
+      <pre><code>import pathlib, sys, psycopg2
+
+vals = {}
+for line in pathlib.Path("backend/.env.migrate").read_text(encoding="utf-8").splitlines():
+    if "=" in line and not line.strip().startswith("#"):
+        k, v = line.split("=", 1)
+        vals[k.strip()] = v.strip()
+
+candidates = [
+    dict(host="HOST_POOLER_QUE_SALE_DE_CONNECT", port=5432, user="postgres.REF_ORIGEN", dbname="postgres"),
+    dict(host="db.REF_ORIGEN.supabase.co", port=5432, user="postgres", dbname="postgres"),
+]
+for c in candidates:
+    try:
+        conn = psycopg2.connect(password=vals["OLD_DB_PASSWORD"], sslmode="require", connect_timeout=12, **c)
+        cur = conn.cursor()
+        cur.execute("select current_database(), current_user")
+        print("OK", c["user"], c["host"], cur.fetchone())
+        conn.close()
+        sys.exit(0)
+    except Exception as e:
+        print("FAIL", c["user"], c["host"], type(e).__name__, str(e).splitlines()[0])
+sys.exit(1)</code></pre>
+    </section>
+
+    <section id="conexion">
+      <h2>9. Cómo conectarse a Postgres</h2>
+      <ul>
+        <li>Siempre <code>sslmode=require</code>.</li>
+        <li>Pooler: usuario <code>postgres.REF</code>. Directa: usuario <code>postgres</code>.</li>
+        <li>Si ves <code>tenant/user postgres.REF not found</code>, ese host de pooler no es el de ese proyecto. Prueba el otro prefijo <code>aws-0</code> / <code>aws-1</code>, o la directa.</li>
+        <li>Si la directa falla por red, casi siempre es IPv6. Vuelve al Session pooler del Connect.</li>
+        <li>No uses el puerto 6543 para esta copia.</li>
+      </ul>
+    </section>
+
+    <section id="inspeccion">
+      <h2>10. Inspeccionar origen y destino</h2>
+      <p>Antes de copiar, lista en el origen:</p>
+      <ul>
+        <li>Tablas de <code>tintoreria_francia</code> y conteo de cada una.</li>
+        <li>Secuencias y <code>last_value</code>.</li>
+        <li>Funciones del schema.</li>
+        <li>Triggers. El de estados no debe duplicar <code>order_status_events</code> al insertar órdenes.</li>
+        <li>Columnas de <code>auth.users</code> y <code>auth.identities</code>, y cuáles son generated.</li>
+        <li>Cuántos UUID de staff referencia esta app, y cuántos <code>auth.users</code> hay en total en el origen. El total del origen incluye otras apps: no se copia.</li>
+      </ul>
+      <p>En el destino, antes de copiar: <code>auth.users</code> debe estar en 0 o sin el staff de esta app, y el schema de negocio todavía no existe.</p>
+      <p>SQL para los UUID de staff de esta app:</p>
+      <pre><code>select distinct id from (
+  select id from tintoreria_francia.profiles
+  union select created_by from tintoreria_francia.customers where created_by is not null
+  union select staff_user_id from tintoreria_francia.orders where staff_user_id is not null
+  union select staff_user_id from tintoreria_francia.order_notes where staff_user_id is not null
+  union select staff_user_id from tintoreria_francia.order_photos where staff_user_id is not null
+  union select staff_user_id from tintoreria_francia.expenses
+  union select staff_user_id from tintoreria_francia.supply_openings
+  union select staff_user_id from tintoreria_francia.supply_items
+  union select staff_user_id from tintoreria_francia.refunds
+) s;</code></pre>
+      <p>
+        Hace falta el <code>union</code> completo: <code>expenses</code>, <code>supply_*</code> y <code>refunds</code> tienen
+        <code>staff_user_id</code> obligatorio. Un empleado viejo puede seguir ahí aunque ya no esté en <code>profiles</code>.
+      </p>
+      <p>Columnas generated que no se insertan:</p>
+      <ul>
+        <li><code>auth.users.confirmed_at</code></li>
+        <li><code>auth.identities.email</code></li>
+      </ul>
+      <p>Copia solo columnas donde <code>is_generated</code> no sea <code>ALWAYS</code>, y solo las que existan en origen y destino.</p>
+    </section>
+
+    <section id="copia">
+      <h2>11. Copiar schema, Auth y datos</h2>
+      <p>Orden real de esta corrida:</p>
+      <ol>
+        <li>Aplicar <code>backend/supabase_schema.sql</code> en el destino. Ese archivo crea schema, tablas, RLS forzado, revoke a <code>anon</code>/<code>authenticated</code>, grants a <code>service_role</code> y las funciones.</li>
+        <li>Comparar columnas origen vs destino. Si falta o sobra una, parar.</li>
+        <li>Copiar staff Auth con los mismos UUID.</li>
+        <li>Copiar las tablas de negocio.</li>
+        <li>Ajustar secuencias al <code>last_value</code> del origen.</li>
+        <li>Comparar conteos tabla por tabla.</li>
+      </ol>
+
+      <h3>11.1 Tablas copiadas</h3>
+      <p>
+        <code>profiles</code>, <code>services</code>, <code>customers</code>, <code>delivery_rates</code>,
+        <code>orders</code>, <code>order_lines</code>, <code>order_status_events</code>,
+        <code>order_notes</code>, <code>order_photos</code>, <code>expenses</code>,
+        <code>supply_openings</code>, <code>supply_items</code>, <code>refunds</code>.
+      </p>
+
+      <h3>11.2 Auth</h3>
+      <pre><code>set session_replication_role = replica;
+-- borrar identities y users del destino solo para esos UUID, si reintentas
+-- insertar auth.users (columnas no generated)
+-- insertar auth.identities (columnas no generated)
+set session_replication_role = origin;</code></pre>
+      <p>
+        <code>session_replication_role = replica</code> evita triggers de Auth durante la carga.
+        No copies <code>auth.sessions</code> ni refresh tokens.
+        Los JSON de <code>raw_app_meta_data</code>, <code>raw_user_meta_data</code> e <code>identity_data</code> hay que adaptarlos al insertar desde Python.
+      </p>
+
+      <h3>11.3 Datos</h3>
+      <p>
+        Por cada tabla: leer columnas no generated, <code>truncate ... cascade</code> en el destino, insertar filas.
+        Si la tabla tiene identity, usar <code>OVERRIDING SYSTEM VALUE</code>.
+        Triggers apagados durante la carga para no duplicar historial de estados.
+      </p>
+      <p>Si usas <code>pg_dump</code> en otra máquina, el equivalente es:</p>
+      <pre><code>pg_dump "$OLD" --schema=tintoreria_francia --schema-only --no-owner -f tf_schema.sql
+psql "$NEW" -v ON_ERROR_STOP=1 -f tf_schema.sql
+
+pg_dump "$OLD" --schema=tintoreria_francia --data-only --no-owner --disable-triggers -f tf_data.sql
+psql "$NEW" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica;" -f tf_data.sql -c "set session_replication_role = origin;"</code></pre>
+      <p><code>pg_dump</code> no acepta <code>WHERE</code>. Para Auth filtrado usa <code>\copy (select ... where id in (...))</code>.</p>
+
+      <h3>11.4 Secuencias</h3>
+      <pre><code>select setval('tintoreria_francia.orders_folio_seq', (select coalesce(max(folio), 1001) from tintoreria_francia.orders));
+select setval('tintoreria_francia.services_id_seq', (select coalesce(max(substring(id from 2)::int), 21) from tintoreria_francia.services where id ~ '^s[0-9]+$'));</code></pre>
+      <p>También hay que igualar las secuencias identity de líneas, notas y eventos. En esta corrida se copió cada <code>last_value</code> de <code>pg_sequences</code> del origen.</p>
+
+      <h3>11.5 Qué se comprobó al terminar la copia</h3>
+      <ul>
+        <li>Conteos iguales en origen y destino.</li>
+        <li>3 usuarios Auth, 3 identities, mismos UUID.</li>
+        <li>RLS enable y force en todas las tablas del schema.</li>
+        <li>Funciones presentes.</li>
+        <li><code>service_role</code> tiene USAGE del schema; <code>anon</code> y <code>authenticated</code> no deben leer negocio.</li>
+      </ul>
+      <p>Si la copia falla a medias: en el destino, <code>drop schema tintoreria_francia cascade;</code>, borra esos <code>auth.users</code> de staff, corrige y repite. El origen no se toca.</p>
+      <div class="warn">
+        El dump y los CSV de Auth traen hashes de password, teléfonos y RFC.
+        No los subas a git. Bórralos cuando termine el corte.
+      </div>
+    </section>
+
+    <section id="exponer">
+      <h2>12. Exponer el schema y probar PostgREST</h2>
+      <ol>
+        <li>Dashboard del destino → Settings → API → Exposed schemas → agrega <code>tintoreria_francia</code> → Save.</li>
+        <li>Si PostgREST no ve las tablas, en SQL Editor: <code>notify pgrst, 'reload schema';</code></li>
+        <li>Prueba REST con header <code>Accept-Profile: tintoreria_francia</code>.</li>
+      </ol>
+      <pre><code># service_role: debe devolver filas o []
+curl "https://REF_DESTINO.supabase.co/rest/v1/orders?select=folio&amp;limit=1" ^
+  -H "apikey: ********SERVICE_ROLE********" ^
+  -H "Authorization: Bearer ********SERVICE_ROLE********" ^
+  -H "Accept-Profile: tintoreria_francia"
+
+# anon: debe devolver permission denied, no filas
+curl "https://REF_DESTINO.supabase.co/rest/v1/orders?select=folio&amp;limit=1" ^
+  -H "apikey: ********ANON********" ^
+  -H "Authorization: Bearer ********ANON********" ^
+  -H "Accept-Profile: tintoreria_francia"</code></pre>
+      <p>Sin schema expuesto, la API de la app no ve las tablas aunque Postgres sí las tenga.</p>
+    </section>
+
+    <section id="local">
+      <h2>13. Apuntar solo la PC local y probar login</h2>
+      <ol>
+        <li>Completa en <code>.env.migrate</code> las cuatro llaves nuevas: URL, anon, service_role, JWT Secret.</li>
+        <li>Respalda <code>backend/.env</code> y <code>frontend/.env.local</code>.</li>
+        <li>Cambia solo esos dos archivos locales al destino. Vercel todavía no.</li>
+        <li>Reinicia API y Next. Si un proceso viejo ocupa el puerto, el nuevo no arranca.</li>
+      </ol>
+      <pre><code># backend/
+uvicorn server:app --reload --host 127.0.0.1 --port 8000
+
+# frontend/
+npm run dev</code></pre>
+      <p>Pruebas:</p>
+      <ul>
+        <li><code>GET http://127.0.0.1:8000/api/health</code> → <code>{"ok":true,"database":"connected"}</code></li>
+        <li><code>GET /api/me</code> sin token → 401</li>
+        <li>Login en <code>http://localhost:3000/login</code> con un teléfono de staff real, la password de siempre y una sucursal</li>
+        <li><code>GET /api/me</code> con el token nuevo → 200 y el rol correcto</li>
+      </ul>
+      <div class="note">
+        El proyecto nuevo puede emitir JWT ES256. El backend intenta HS256 con <code>SUPABASE_JWT_SECRET</code>
+        y, si falla, valida contra <code>GET /auth/v1/user</code>. Por eso el JWT Secret nuevo tiene que estar en la API,
+        y la URL/service_role tienen que ser del mismo proyecto que emitió el token.
+      </div>
+      <p>
+        Si la consola muestra <code>/api/me</code> 403 al abrir login, suele ser una sesión vieja del proyecto anterior
+        guardada en el navegador. Borra datos del sitio y vuelve a entrar.
+        El WebSocket de Next en desarrollo no forma parte del login.
+      </p>
+      <p>Entra por el puerto 3000. Si 3000 está ocupado, no uses 3001 a ciegas: libera 3000.</p>
+    </section>
+
+    <section id="limpieza">
+      <h2>14. Dejar el schema limpio, si aplica</h2>
+      <p>
+        Esto se hizo solo porque producción aún no había arrancado y los datos copiados eran de prueba.
+        En un corte real con ventas vivas, <strong>no</strong> borres órdenes ni clientes.
+      </p>
+      <p>En este caso se vació solo el destino:</p>
+      <pre><code>truncate
+  tintoreria_francia.refunds,
+  tintoreria_francia.order_photos,
+  tintoreria_francia.order_notes,
+  tintoreria_francia.order_status_events,
+  tintoreria_francia.order_lines,
+  tintoreria_francia.orders,
+  tintoreria_francia.customers,
+  tintoreria_francia.expenses,
+  tintoreria_francia.supply_openings,
+  tintoreria_francia.supply_items
+restart identity;
+
+select setval('tintoreria_francia.orders_folio_seq', 1000, true);</code></pre>
+      <p>
+        Se dejaron <code>profiles</code>, <code>services</code>, <code>delivery_rates</code> y los 3 usuarios de Auth.
+        El siguiente folio quedó en 1001. El origen no se tocó.
+        Las fotos de R2 no se listaron ni se borraron en este paso: al vaciar <code>order_photos</code> solo se quitaron las llaves de la base destino.
+      </p>
+    </section>
+
+    <section id="vercel">
+      <h2>15. Apuntar Vercel al proyecto nuevo</h2>
+      <ol>
+        <li>Confirma login: <code>vercel whoami</code>.</li>
+        <li>Lista nombres, no valores: <code>vercel env ls --project PROYECTO_FRONT --scope TU_SCOPE</code> y lo mismo para el API.</li>
+        <li>Cambia solo las variables de Supabase, en Production y Preview.</li>
+        <li>No cambies <code>NEXT_PUBLIC_API_URL</code> ni las <code>R2_*</code>.</li>
+        <li>Redeploy de los deployments de producción ya existentes. Así no subes archivos locales sin commit.</li>
+      </ol>
+      <p>En Windows el ejecutable fue <code>vercel.cmd</code>. <code>vercel</code> a secas falló desde Python con WinError 2.</p>
+      <p>Alta o reemplazo de una variable, sin poner el secreto en la línea de comandos:</p>
+      <pre><code># el valor entra por stdin, no con --value
+vercel.cmd env add NEXT_PUBLIC_SUPABASE_URL production --force --yes --no-sensitive --project PROYECTO_FRONT --scope TU_SCOPE
+vercel.cmd env add NEXT_PUBLIC_SUPABASE_ANON_KEY production --force --yes --no-sensitive --project PROYECTO_FRONT --scope TU_SCOPE
+vercel.cmd env add SUPABASE_URL production --force --yes --sensitive --project PROYECTO_API --scope TU_SCOPE
+vercel.cmd env add SUPABASE_SERVICE_ROLE_KEY production --force --yes --sensitive --project PROYECTO_API --scope TU_SCOPE
+vercel.cmd env add SUPABASE_JWT_SECRET production --force --yes --sensitive --project PROYECTO_API --scope TU_SCOPE</code></pre>
+      <p>Repite cada una para <code>preview</code>.</p>
+      <div class="warn">
+        En esta corrida, <code>env add --force</code> actualizó Production del API, pero Preview del API siguió con la fecha vieja
+        aunque el comando devolvió código 0. La fecha de “created” tampoco cambió en Production del frontend, y sin embargo
+        el valor sí era el nuevo. No te fíes solo de la fecha.
+        Para Preview del API se hizo <code>vercel env rm NOMBRE preview --yes</code> y luego <code>env add</code> otra vez.
+        Después, la fecha de Preview sí quedó nueva.
+      </div>
+      <p>Cómo comprobar sin imprimir secretos:</p>
+      <ul>
+        <li>Frontend: <code>vercel env pull</code> de Production y Preview. La URL debe contener <code>REF_DESTINO</code>. El JWT de la anon key, claim <code>ref</code>, debe ser <code>REF_DESTINO</code>.</li>
+        <li>API: las variables sensitive no se pueden pull; salen como <code>[SENSITIVE]</code>. Comprueba que Production y Preview existen y que R2 sigue listado. La prueba de verdad es el redeploy + un token del destino contra <code>/api/me</code>.</li>
+      </ul>
+      <pre><code>vercel.cmd ls PROYECTO_FRONT --prod --scope TU_SCOPE
+vercel.cmd ls PROYECTO_API --prod --scope TU_SCOPE
+
+vercel.cmd redeploy https://DEPLOYMENT_ACTUAL_DEL_API.vercel.app --scope TU_SCOPE
+vercel.cmd redeploy https://DEPLOYMENT_ACTUAL_DEL_FRONT.vercel.app --scope TU_SCOPE</code></pre>
+      <p>
+        El redeploy del API tiene que quedar aliasado al dominio público del API.
+        El del frontend, al dominio público del sitio.
+        No uses <code>vercel --prod</code> desde una working tree sucia si no quieres subir cambios locales.
+      </p>
+    </section>
+
+    <section id="verificar">
+      <h2>16. Verificar el sitio en vivo</h2>
+      <ol>
+        <li><code>GET https://URL_PUBLICA_DEL_API/api/health</code> → 200 y <code>ok: true</code>. Esto solo prueba que hay alguna base: el origen intacto también respondería ok.</li>
+        <li>Baja el HTML del sitio y los JS. Tiene que aparecer <code>REF_DESTINO</code> y no <code>REF_ORIGEN</code>.</li>
+        <li>El bundle no debe contener <code>service_role</code>, <code>SUPABASE_SERVICE</code>, <code>JWT_SECRET</code> ni <code>postgres://</code>.</li>
+        <li>El frontend no debe llamar <code>supabase.from(</code> ni <code>rest/v1</code> para tablas de negocio.</li>
+        <li>Prueba fuerte: emite un access token en el Auth del destino y llama <code>GET /api/me</code> del API de producción. Si el API siguiera en el origen, ese token daría 401. Si da 200, el API ya valida contra el destino.</li>
+        <li>Si creas un usuario temporal para esa prueba, bórralo después.</li>
+        <li>Abre <code>/login</code> en el dominio público. Entra con staff real. Cierra sesión vieja o borra datos del sitio si el navegador aún tiene token del origen.</li>
+        <li>Anon key contra cada tabla de negocio, con <code>Accept-Profile</code> del schema: tiene que devolver permission denied o lista vacía, nunca filas reales.</li>
+        <li>En el dashboard del destino, Security Advisor: RLS activo, sin políticas públicas de más.</li>
+      </ol>
+      <p>
+        Cada tablet o navegador que ya había entrado contra el origen tiene que volver a iniciar sesión.
+        El JWT Secret cambió.
+      </p>
+    </section>
+
+    <section id="rollback">
+      <h2>17. Rollback</h2>
+      <p>Mientras el origen siga intacto:</p>
+      <ol>
+        <li>Vuelve a poner en Vercel las llaves viejas del origen: URL, anon, service_role, JWT Secret.</li>
+        <li>Redeploy del frontend y del API.</li>
+        <li>En local, restaura los <code>.bak</code> o vuelve a pegar las llaves viejas.</li>
+        <li>El personal vuelve a entrar. Las sesiones del destino dejan de valer.</li>
+      </ol>
+      <p>Por eso no se borra el proyecto origen el mismo día.</p>
+    </section>
+
+    <section id="errores">
+      <h2>18. Errores que salieron y cómo se resolvieron</h2>
+      <table>
+        <thead>
+          <tr><th>Síntoma</th><th>Causa</th><th>Qué hacer</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>El destino de la captura está en otra región</td><td>Se creó en <code>us-west-2</code> y el origen está en <code>us-east-1</code></td><td>Borrar el vacío y crear otro en la región del origen. No mezclar refs.</td></tr>
+          <tr><td>Status <code>COMING_UP</code></td><td>El proyecto acaba de nacer</td><td>Esperar <code>ACTIVE_HEALTHY</code> antes de copiar.</td></tr>
+          <tr><td><code>psql</code> / <code>pg_dump</code> no existen</td><td>No hay cliente de PostgreSQL</td><td>Instalarlos, o copiar con Python + <code>psycopg2</code>.</td></tr>
+          <tr><td>Password de origen rechazada varias veces</td><td>Se pegó una candidata, o la password del destino</td><td>Confirmar que <code>OLD_</code> es el origen. El dashboard no muestra esa password. Reset solo si hace falta.</td></tr>
+          <tr><td>Pooler <code>tenant not found</code></td><td>Host <code>aws-0</code> vs <code>aws-1</code>, o pooler aún no listo</td><td>Copiar el host de Connect. Si el pooler del destino no entra, probar la directa.</td></tr>
+          <tr><td>Falla el insert de Auth</td><td>Columnas generated <code>confirmed_at</code> o <code>email</code></td><td>Insertar solo columnas no generated.</td></tr>
+          <tr><td>La API no ve tablas</td><td>Schema no está en Exposed schemas</td><td>Agregarlo y, si hace falta, <code>notify pgrst, 'reload schema'</code>.</td></tr>
+          <tr><td>Login local: <code>/api/me</code> 403</td><td>Sesión vieja del origen en el navegador</td><td>Clear site data. Un token nuevo del destino debe dar 200.</td></tr>
+          <tr><td><code>WinError 10013</code> al arrancar uvicorn</td><td>Puerto 8000 ocupado por un API anterior</td><td>Liberar el puerto y arrancar de nuevo.</td></tr>
+          <tr><td>Next dice que 3000 está en uso</td><td>Quedó un <code>next dev</code> anterior</td><td>Matar ese proceso. Entrar por 3000.</td></tr>
+          <tr><td>Aviso de legacy API keys 2027</td><td>Supabase retira <code>anon</code> / <code>service_role</code></td><td>Para esta migración siguen valiendo. Migrar a publishable/secret después, con prueba.</td></tr>
+          <tr><td>Python no encuentra <code>vercel</code></td><td>En Windows el shim es <code>vercel.cmd</code></td><td>Llamar <code>vercel.cmd</code>.</td></tr>
+          <tr><td><code>env add --force</code> dice ok y Preview no cambia</td><td>El overwrite no aplicó al target Preview</td><td>Borrar esa variable en Preview y crearla de nuevo. Verificar el valor, no solo el código de salida.</td></tr>
+          <tr><td>Health ok después del redeploy</td><td>Health no dice qué proyecto usa</td><td>Mirar el ref en el JS del frontend y probar <code>/api/me</code> con un token del destino.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="checklist">
+      <h2>19. Checklist final</h2>
+      <ul>
+        <li>Destino healthy, misma región que el origen.</li>
+        <li>Todas las credenciales reunidas, con comodín en cualquier nota: passwords de Database, URL, anon, service_role, JWT Secret, y R2 sin cambios.</li>
+        <li>Schema de esta app creado en el destino, columnas iguales, RLS enable + force.</li>
+        <li>Staff copiado con los mismos UUID y hashes. Conteos de Auth iguales al staff de esta app, no al total del origen.</li>
+        <li>Datos copiados, o vaciados a propósito si aún no hay operación real. Secuencias coherentes.</li>
+        <li>Schema expuesto. service_role lee. anon no lee negocio.</li>
+        <li>Local apunta al destino. Login de staff funciona. <code>/api/health</code> ok.</li>
+        <li>Vercel frontend y API, Production y Preview, apuntan al destino. R2 y <code>NEXT_PUBLIC_API_URL</code> intactos.</li>
+        <li>Frontend redesplegado. JS en vivo contiene el ref nuevo y no el viejo. Sin secretos de servidor en el bundle.</li>
+        <li>API redesplegado. Token del destino aceptado en <code>/api/me</code>.</li>
+        <li>Origen intacto. Dumps, CSV, <code>.env.migrate</code> y respaldos fuera de git. Scripts temporales borrados.</li>
+        <li>Personal avisado: volver a entrar.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Guía de la migración intelectia → produccion. Sustituye nombres, refs y schema si la repites en otro proyecto.
+      Los comodines <span class="wild">********</span> marcan secretos: el valor real se pega solo en el dashboard, en Vercel o en archivos gitignorados.
+    </p>
+  </footer>
+</body>
+</html>

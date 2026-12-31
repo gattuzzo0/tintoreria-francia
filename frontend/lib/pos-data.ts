@@ -32,6 +32,8 @@ export type Service = {
   category: Category;
   unit: Unit;
   priceCents: number;
+  /** Piezas que suma una unidad en el ticket. */
+  pieces: number;
   imagePath: string | null;
   active: boolean;
 };
@@ -59,6 +61,8 @@ export type OrderLine = {
   unit: Unit;
   unitPriceCents: number;
   qty: number;
+  /** Piezas por unidad. Si falta, el ticket lo saca del nombre. */
+  pieces?: number;
   /** Vacío en órdenes anteriores al color. */
   color: string;
   /** Vacío si la prenda no lleva relleno. medio, abundante o maxi. */

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -35,9 +37,38 @@ Category = Literal[
     "Desmanchado y otros servicios",
 ]
 Unit = Literal["pza", "kg", "par", "m"]
-_SELECT = "id, name, category, unit, price_cents, image_path, active, sort_order"
+_SELECT = "id, name, category, unit, price_cents, pieces, image_path, active, sort_order"
+_SELECT_PLAIN = "id, name, category, unit, price_cents, image_path, active, sort_order"
+_MISSING_PIECES = "Falta la cantidad de piezas. Aplica la migración 000033 en Supabase."
 # Precios en pesos enteros de 1 a 99,999, guardados en centavos.
 _PRICE_MAX_CENTS = 99_999 * 100
+_WORD_COUNT = {
+    "dos": 2,
+    "tres": 3,
+    "cuatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "siete": 7,
+    "ocho": 8,
+    "nueve": 9,
+    "diez": 10,
+}
+_PIECE_IN_NAME = re.compile(r"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+(piezas?|prendas?)\b")
+
+
+def _pieces_in_name(name: str) -> int:
+    key = "".join(c for c in unicodedata.normalize("NFD", name) if unicodedata.category(c) != "Mn").lower()
+    match = _PIECE_IN_NAME.search(key)
+    if not match:
+        return 1
+    raw = match.group(1)
+    n = int(raw) if raw.isdigit() else _WORD_COUNT[raw]
+    return n if 2 <= n <= 20 else 1
+
+
+def _missing_pieces(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "pieces" in text
 
 
 def _whole_pesos(v: int | None) -> int | None:
@@ -53,6 +84,7 @@ class ServiceOut(BaseModel):
     category: str
     unit: Unit
     priceCents: int
+    pieces: int
     imagePath: str | None
     active: bool
 
@@ -64,6 +96,7 @@ class ServiceCreate(BaseModel):
     category: Category
     unit: Unit
     price_cents: int = Field(alias="priceCents", ge=100, le=_PRICE_MAX_CENTS, strict=True)
+    pieces: int = Field(default=1, ge=1, le=20, strict=True)
 
     price_ok = field_validator("price_cents")(_whole_pesos)
 
@@ -83,6 +116,7 @@ class ServiceUpdate(BaseModel):
     category: Category | None = None
     unit: Unit | None = None
     price_cents: int | None = Field(default=None, alias="priceCents", ge=100, le=_PRICE_MAX_CENTS, strict=True)
+    pieces: int | None = Field(default=None, ge=1, le=20, strict=True)
     active: bool | None = None
 
     price_ok = field_validator("price_cents")(_whole_pesos)
@@ -105,13 +139,14 @@ def _row_to_service_out(row: dict) -> ServiceOut:
         category=row["category"],
         unit=row["unit"],
         priceCents=int(row["price_cents"]),
+        pieces=int(row["pieces"]) if row.get("pieces") is not None else _pieces_in_name(str(row["name"])),
         imagePath=row.get("image_path"),
         active=bool(row["active"]),
     )
 
 
-def _fetch_services(include_inactive: bool):
-    q = get_supabase().table("services").select(_SELECT)
+def _fetch_services(include_inactive: bool, columns: str = _SELECT):
+    q = get_supabase().table("services").select(columns)
     if not include_inactive:
         q = q.eq("active", True)
     return q.order("sort_order").order("created_at").execute()
@@ -127,6 +162,7 @@ def _insert_service(body: ServiceCreate):
                 "category": body.category,
                 "unit": body.unit,
                 "price_cents": body.price_cents,
+                "pieces": body.pieces,
                 "sort_order": 1000,
             }
         )
@@ -151,9 +187,17 @@ async def list_services(
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Se requiere rol de administrador")
     try:
         res = await asyncio.to_thread(_fetch_services, include_inactive)
-    except Exception:
-        logger.exception("list_services falló")
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo leer el catálogo") from None
+    except Exception as exc:
+        if _missing_pieces(exc):
+            logger.warning("Catálogo sin columna pieces; aplica la migración 000033")
+            try:
+                res = await asyncio.to_thread(_fetch_services, include_inactive, _SELECT_PLAIN)
+            except Exception:
+                logger.exception("list_services falló")
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo leer el catálogo") from None
+        else:
+            logger.exception("list_services falló")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo leer el catálogo") from None
     return [_row_to_service_out(r) for r in res.data or []]
 
 
@@ -161,7 +205,9 @@ async def list_services(
 async def create_service(body: ServiceCreate, admin: dict = Depends(require_admin_writer)):
     try:
         res = await asyncio.to_thread(_insert_service, body)
-    except Exception:
+    except Exception as exc:
+        if _missing_pieces(exc):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_MISSING_PIECES) from None
         logger.exception("create_service falló user_id=%s", admin["user_id"])
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo crear el servicio") from None
     logger.info("audit service.create user_id=%s service_id=%s", admin["user_id"], res.data[0]["id"])
@@ -176,7 +222,9 @@ async def update_service(service_id: str, body: ServiceUpdate, admin: dict = Dep
     patch["updated_at"] = datetime.now(timezone.utc).isoformat()
     try:
         res = await asyncio.to_thread(_update_service, service_id, patch)
-    except Exception:
+    except Exception as exc:
+        if "pieces" in patch and _missing_pieces(exc):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_MISSING_PIECES) from None
         logger.exception("update_service falló service_id=%s", service_id)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo actualizar el servicio") from None
     if not res.data:
