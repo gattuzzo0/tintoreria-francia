@@ -26,7 +26,7 @@ export type CreateOrderBody = {
   lines: { serviceId: string; qty: number; color: string; fill: string; length: string; pattern: string; pressOnly: boolean }[];
 };
 
-export type ServiceInput = { name: string; category: Category; unit: Unit; priceCents: number };
+export type ServiceInput = { name: string; category: Category; unit: Unit; priceCents: number; pieces: number };
 
 export const fetchMe = (token: string) => apiFetch<Me>("/api/me", token);
 

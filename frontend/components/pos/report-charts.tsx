@@ -80,7 +80,13 @@ function placeDailyTip(tip: HTMLElement, bar: HTMLElement) {
   tip.style.visibility = "visible";
 }
 
-export function DailyChart({ points }: { points: { date: string; salesCents: number; orders: number }[] }) {
+export function DailyChart({
+  points,
+  monthly = false,
+}: {
+  points: { date: string; salesCents: number; orders: number }[];
+  monthly?: boolean;
+}) {
   const max = Math.max(1, ...points.map((p) => p.salesCents));
   const every = Math.max(1, Math.ceil(points.length / 10));
   // ponytail: one fixed tip, clamped to the viewport. Per-bar absolute tips leave the screen.
@@ -105,16 +111,22 @@ export function DailyChart({ points }: { points: { date: string; salesCents: num
     };
   }, [active, points]);
 
+  const track = { width: points.length * 18 };
   return (
-    <div>
-      <div ref={plotRef} className="flex h-44 items-end gap-[3px]" role="group" aria-label="Ventas por día">
-        {points.map((p) => (
+    <div className="overflow-x-auto">
+      <div className="min-w-full" style={track}>
+      <div ref={plotRef} className="flex h-56 items-end gap-[3px]" role="group" aria-label={monthly ? "Ventas por mes" : "Ventas por día"}>
+        {points.map((p) => {
+          const pct = Math.max(p.salesCents > 0 ? 2 : 0, (p.salesCents / max) * 100);
+          const inside = pct >= 18;
+          const amount = wholePesos(p.salesCents);
+          return (
             <button
               key={p.date}
               type="button"
               data-date={p.date}
               aria-pressed={open === p.date}
-              aria-label={`${shortDate(p.date)}, ${formatMoney(p.salesCents)}, ${p.orders} órdenes`}
+              aria-label={`${monthly ? monthLabel(p.date) : shortDate(p.date)}, ${amount}, ${p.orders} órdenes`}
               onClick={() => {
                 setHover(null);
                 setOpen(open === p.date ? null : p.date);
@@ -125,29 +137,50 @@ export function DailyChart({ points }: { points: { date: string; salesCents: num
               onPointerLeave={(e) => {
                 if (e.pointerType === "mouse") setHover(null);
               }}
-              className="relative flex h-full min-w-0 flex-1 cursor-pointer touch-manipulation appearance-none items-end border-0 bg-transparent p-0 outline-none"
+              className="relative flex h-full min-w-4 flex-1 cursor-pointer touch-manipulation appearance-none items-end border-0 bg-transparent p-0 outline-none"
             >
               <span
-                className={cn("w-full rounded-t-sm bg-primary/80", open === p.date && "bg-green-600")}
-                style={{ height: `${Math.max(p.salesCents > 0 ? 2 : 0, (p.salesCents / max) * 100)}%` }}
-              />
+                className={cn(
+                  "relative flex w-full items-center justify-center overflow-hidden rounded-t-sm bg-primary/80",
+                  open === p.date && "bg-green-600",
+                )}
+                style={{ height: `${pct}%` }}
+              >
+                {inside && (
+                  <span className="font-mono text-[10px] leading-none text-primary-foreground [writing-mode:vertical-rl] rotate-180">
+                    {amount}
+                  </span>
+                )}
+              </span>
+              {p.salesCents > 0 && !inside && (
+                <span
+                  className="pointer-events-none absolute left-1/2 -translate-x-1/2"
+                  style={{ bottom: `calc(${pct}% + 4px)` }}
+                >
+                  <span className="block font-mono text-[10px] leading-none text-foreground [writing-mode:vertical-rl] rotate-180">
+                    {amount}
+                  </span>
+                </span>
+              )}
             </button>
-        ))}
+          );
+        })}
       </div>
       {selected && (
         <span
           ref={tipRef}
           className="pointer-events-none invisible fixed z-20 rounded-md border bg-card px-2 py-1 text-[11px] whitespace-nowrap shadow-sm"
         >
-          <span className="font-mono">{shortDate(selected.date)}</span> · {formatMoney(selected.salesCents)} · {selected.orders} órd.
+          <span className="font-mono">{monthly ? monthLabel(selected.date) : shortDate(selected.date)}</span> · {formatMoney(selected.salesCents)} · {selected.orders} órd.
         </span>
       )}
       <div className="mt-2 flex gap-[3px]">
         {points.map((p, i) => (
-          <span key={p.date} className="min-w-0 flex-1 text-center whitespace-nowrap font-mono text-[10px] text-muted-foreground">
-            {i % every === 0 ? shortDate(p.date) : ""}
+          <span key={p.date} className="min-w-4 flex-1 text-center whitespace-nowrap font-mono text-[10px] text-muted-foreground">
+            {monthly || i % every === 0 ? (monthly ? monthLabel(p.date) : shortDate(p.date)) : ""}
           </span>
         ))}
+      </div>
       </div>
     </div>
   );
@@ -241,7 +274,19 @@ export function Stat({ label, value, hint }: { label: string; value: string; hin
   );
 }
 
+const wholePesosFmt = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
+
+function wholePesos(cents: number): string {
+  return `$ ${wholePesosFmt.format(Math.round(cents / 100))}`;
+}
+
 function shortDate(iso: string): string {
   const [, m, d] = iso.split("-");
   return `${Number(d)}/${Number(m)}`;
+}
+
+const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+function monthLabel(iso: string): string {
+  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? iso;
 }

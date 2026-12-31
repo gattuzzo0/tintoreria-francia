@@ -12,14 +12,14 @@ import { InventoryView } from "./inventory-view";
 import { BarList, CARD, DailyChart, Heatmap, Kpi, LABEL, SectionTitle, Stat } from "./report-charts";
 import { usePos } from "./pos-provider";
 
-type Preset = "hoy" | "7d" | "30d" | "mes" | "mes-anterior" | "custom";
+type Preset = "hoy" | "7d" | "mes" | "mes-anterior" | "anual" | "custom";
 
 const PRESETS: { id: Exclude<Preset, "custom">; label: string }[] = [
   { id: "hoy", label: "Hoy" },
   { id: "7d", label: "7 días" },
-  { id: "30d", label: "30 días" },
   { id: "mes", label: "Este mes" },
   { id: "mes-anterior", label: "Mes anterior" },
+  { id: "anual", label: "Anual" },
 ];
 
 const MAX_RANGE_DAYS = 366;
@@ -45,13 +45,25 @@ function presetRange(p: Exclude<Preset, "custom">): { start: string; end: string
       return { start: iso(today), end: iso(today) };
     case "7d":
       return { start: iso(daysAgo(6)), end: iso(today) };
-    case "30d":
-      return { start: iso(daysAgo(29)), end: iso(today) };
     case "mes":
       return { start: iso(new Date(y, m, 1)), end: iso(today) };
     case "mes-anterior":
       return { start: iso(new Date(y, m - 1, 1)), end: iso(new Date(y, m, 0)) };
+    case "anual":
+      return { start: `${y}-01-01`, end: `${y}-12-31` };
   }
+}
+
+function byMonth(points: Report["daily"]): Report["daily"] {
+  const months = new Map<string, { date: string; salesCents: number; orders: number }>();
+  for (const point of points) {
+    const key = point.date.slice(0, 7);
+    const row = months.get(key) ?? { date: `${key}-01`, salesCents: 0, orders: 0 };
+    row.salesCents += point.salesCents;
+    row.orders += point.orders;
+    months.set(key, row);
+  }
+  return [...months.values()];
 }
 
 function rangeError(start: string, end: string): string | null {
@@ -70,10 +82,10 @@ function formatHours(h: number | null): string {
 export function ReportsView() {
   const { withAuth } = usePos();
   const branch = readBranch();
-  const [preset, setPreset] = useState<Preset>("30d");
-  const [range, setRange] = useState(() => presetRange("30d"));
+  const [preset, setPreset] = useState<Preset>("mes");
+  const [range, setRange] = useState(() => presetRange("mes"));
   const [report, setReport] = useState<Report | null>(() => {
-    const initial = presetRange("30d");
+    const initial = presetRange("mes");
     return branch ? readReportCache(branch, initial.start, initial.end) : null;
   });
   const [error, setError] = useState<string | null>(null);
@@ -215,13 +227,13 @@ export function ReportsView() {
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Generando reporte" />
         </div>
       ) : (
-        <ReportBody report={report} />
+        <ReportBody report={report} monthly={preset === "anual"} />
       )}
     </section>
   );
 }
 
-function ReportBody({ report: r }: { report: Report }) {
+function ReportBody({ report: r, monthly }: { report: Report; monthly: boolean }) {
   const { summary: s, previous: p } = r;
   const totalPayments = r.payments.reduce((n, x) => n + x.salesCents, 0);
   const totalCustomers = r.customers.newCount + r.customers.returningCount;
@@ -237,8 +249,8 @@ function ReportBody({ report: r }: { report: Report }) {
       </div>
 
       <section className={CARD} aria-labelledby="rep-daily">
-        <SectionTitle id="rep-daily" eyebrow="Tendencia" title="Ventas por día" />
-        <DailyChart points={r.daily} />
+        <SectionTitle id="rep-daily" eyebrow="Tendencia" title={monthly ? "Ventas por mes" : "Ventas por día"} />
+        <DailyChart points={monthly ? byMonth(r.daily) : r.daily} monthly={monthly} />
       </section>
 
       <section className={CARD} aria-labelledby="rep-pending">

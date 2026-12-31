@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { readBranch } from "@/lib/branches";
 import { formatDeliveryShort, formatHour } from "@/lib/delivery";
 import { fillingText } from "@/lib/fillings";
+import { orderPieces } from "@/lib/garment-pieces";
 import { lengthText } from "@/lib/lengths";
 import { ordersCacheKey, readOrdersCache, writeOrdersCache } from "@/lib/orders-board-cache";
 import { fetchOrder, fetchOrderPage } from "@/lib/pos-api";
@@ -223,6 +224,7 @@ export function OrdersBoard() {
     if (next === page) return;
     const dir = COLUMNS.indexOf(next) > COLUMNS.indexOf(page) ? 1 : -1;
     setSweep((prev) => ({ from: page, dir, key: (prev?.key ?? 0) + 1, orders: noteFirst(rows), delivered: deliveredRows }));
+    if (next !== "entregado" && /\D/.test(query)) setQuery("");
     setPage(next);
     setExpanded(null);
   };
@@ -287,11 +289,11 @@ export function OrdersBoard() {
             <input
               ref={searchRef}
               type="search"
-              inputMode="numeric"
-              aria-label="Buscar número de orden"
+              inputMode={page === "entregado" ? "search" : "numeric"}
+              aria-label={page === "entregado" ? "Buscar número de orden o nombre" : "Buscar número de orden"}
               aria-invalid={noMatch || undefined}
-              placeholder="Número de orden…"
-              maxLength={FOLIO_MAX_DIGITS}
+              placeholder={page === "entregado" ? "Número o nombre…" : "Número de orden…"}
+              maxLength={page === "entregado" ? 60 : FOLIO_MAX_DIGITS}
               value={query}
               onPointerDown={() => {
                 if (scannedFolio.current) return;
@@ -304,9 +306,16 @@ export function OrdersBoard() {
                 }
                 setQuery("");
               }}
-              onChange={(e) => setQuery(e.target.value.replace(/\D/g, "").slice(0, FOLIO_MAX_DIGITS))}
+              onChange={(e) =>
+                setQuery(
+                  page === "entregado"
+                    ? e.target.value.slice(0, 60)
+                    : e.target.value.replace(/\D/g, "").slice(0, FOLIO_MAX_DIGITS),
+                )
+              }
               className={cn(
-                "h-10 w-full rounded-xl border bg-background pr-3 pl-9 font-mono text-base tracking-wider outline-none focus-visible:ring-3 sm:text-sm placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground",
+                "h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-base outline-none focus-visible:ring-3 sm:text-sm placeholder:text-muted-foreground",
+                page === "entregado" ? "font-sans" : "font-mono tracking-wider placeholder:font-sans placeholder:tracking-normal",
                 noMatch
                   ? "border-destructive text-destructive focus-visible:ring-destructive/30"
                   : "border-input focus-visible:ring-ring/30",
@@ -437,7 +446,7 @@ function EmptyOrders({ query }: { query: string }) {
       className="flex flex-col items-center gap-2 rounded-xl border border-destructive bg-destructive/10 px-3 py-10 text-center text-sm font-medium text-destructive"
     >
       <CircleX className="size-7" aria-hidden />
-      Ninguna orden con ese número
+      {/^\d+$/.test(query) ? "Ninguna orden con ese número" : "Ninguna orden con ese nombre"}
     </p>
   );
 }
@@ -489,7 +498,7 @@ function OrderPage({
       {list.map((o) => {
         const meta = STATUS_META[o.status];
         const customer = getCustomer(o.customerId);
-        const pieces = o.lines.reduce((n, l) => n + l.qty, 0);
+        const pieces = orderPieces(o.lines);
         const isOpen = detailsOnly || expanded === o.folio;
         const receivedBg =
           o.status !== "recibido" ? null : o.branch === "Nereo Rdz." ? "bg-red-200" : o.branch === "Centro" ? "bg-pink-200" : null;
@@ -621,10 +630,12 @@ function OrderPage({
                             ))}
                           </div>
                         )}
-                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2">
+                        <div className="mt-2 border-t pt-2">
+                          <div className="flex items-center gap-2">
                           <Button
                             size="sm"
                             variant="outline"
+                            className="shrink-0"
                             onClick={(e) => {
                               e.stopPropagation();
                               setPrintOrder(o);
@@ -634,18 +645,11 @@ function OrderPage({
                           </Button>
                           {!detailsOnly && (
                           <>
-                          <span className="font-mono text-sm">{formatMoney(o.totalCents)}</span>
-                          <span
-                            className={cn(
-                              "font-mono text-[10px] uppercase tracking-[0.12em]",
-                              o.payment === "pendiente" ? "text-destructive" : "text-muted-foreground",
-                            )}
-                          >
-                            {PAYMENT_LABEL[o.payment]}
-                          </span>
+                          <span className="shrink-0 font-mono text-sm">{formatMoney(o.totalCents)}</span>
+                          <div className="ml-auto flex shrink-0 items-center gap-2">
                           {o.status === "proceso" && meta.next && (
                             <label
-                              className="ml-auto inline-flex shrink-0 cursor-pointer items-center gap-2"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-2"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <span className="text-xs text-muted-foreground">Listo</span>
@@ -664,7 +668,6 @@ function OrderPage({
                               </span>
                             </label>
                           )}
-                          <span className={cn("inline-flex shrink-0 items-center gap-2", o.status !== "proceso" && "ml-auto")}>
                             <Button
                               size="sm"
                               variant="outline"
@@ -700,8 +703,19 @@ function OrderPage({
                               {meta.action} <ArrowRight aria-hidden />
                             </Button>
                           )}
-                          </span>
+                          </div>
                           </>
+                          )}
+                          </div>
+                          {!detailsOnly && (
+                            <span
+                              className={cn(
+                                "mt-1 block font-mono text-[10px] uppercase tracking-[0.12em]",
+                                o.payment === "pendiente" ? "text-destructive" : "text-muted-foreground",
+                              )}
+                            >
+                              {PAYMENT_LABEL[o.payment]}
+                            </span>
                           )}
                         </div>
                         {(shareError?.folio === o.folio || error?.folio === o.folio) && (

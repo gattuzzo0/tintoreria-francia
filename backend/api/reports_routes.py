@@ -129,6 +129,8 @@ async def get_report(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"El periodo máximo es de {MAX_RANGE_DAYS} días.")
     try:
         return await asyncio.to_thread(build_report, start, end, branch)
+    except RuntimeError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from None
     except Exception:
         logger.exception("get_report falló from=%s to=%s", start, end)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo generar el reporte") from None

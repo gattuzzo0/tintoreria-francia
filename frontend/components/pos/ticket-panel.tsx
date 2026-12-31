@@ -7,6 +7,7 @@ import { agreedHours, deliveryOn, formatDeliveryLong, formatDeliveryShort, forma
 import { fillingText } from "@/lib/fillings";
 import { lengthText } from "@/lib/lengths";
 import { deleteOrderPhoto, uploadOrderPhoto } from "@/lib/pos-api";
+import { orderPieces } from "@/lib/garment-pieces";
 import { formatMoney, type Order } from "@/lib/pos-data";
 import { cn } from "@/lib/utils";
 import { NOTES_MAX, sanitizeText } from "@/lib/validation";
@@ -63,7 +64,7 @@ export function TicketPanel({
   };
 
   const nextFolio = summary.nextFolio;
-  const pieces = draftLines.reduce((n, l) => n + l.qty, 0);
+  const pieces = orderPieces(draftLines);
 
   const finishSale = async (wantsInvoice: boolean) => {
     setCheckoutError(null);

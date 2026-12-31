@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import unicodedata
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
@@ -40,7 +41,7 @@ Branch = Literal["Nereo Rdz.", "Sucursal móvil", "Centro"]
 _SELECT_PLAIN = (
     "folio, customer_id, express, delivery_date, delivery_hour, payment_method, wants_invoice, status, notes, branch, created_at, status_updated_at, "
     "base_cents, surcharge_cents, surcharge_pct, subtotal_cents, tax_cents, total_cents, "
-    "order_lines(service_id, name, unit, unit_price_cents, qty, color, fill, length, pattern, press_only), "
+    "order_lines(service_id, name, unit, unit_price_cents, qty, pieces, color, fill, length, pattern, press_only), "
     "order_notes(id, body, created_at)"
 )
 _SELECT = _SELECT_PLAIN + ", order_photos(id, created_at)"
@@ -185,6 +186,7 @@ class OrderLineOut(BaseModel):
     unit: str
     unitPriceCents: int
     qty: int
+    pieces: int | None = None
     color: str = ""
     fill: str = ""
     length: str = ""
@@ -340,6 +342,7 @@ def _row_to_order_out(row: dict) -> OrderOut:
                 unit=line["unit"],
                 unitPriceCents=int(line["unit_price_cents"]),
                 qty=int(line["qty"]),
+                pieces=int(line["pieces"]) if line.get("pieces") is not None else None,
                 color=str(line.get("color") or ""),
                 fill=str(line.get("fill") or ""),
                 length=str(line.get("length") or ""),
@@ -382,6 +385,10 @@ def _without_delivery_hour(columns: str) -> str:
     return columns.replace("delivery_hour, ", "")
 
 
+def _without_line_pieces(columns: str) -> str:
+    return columns.replace("qty, pieces, color", "qty, color")
+
+
 def _without_new_columns(columns: str) -> str:
     return _without_delivery_hour(columns).replace("wants_invoice, ", "").replace(", order_photos(id, created_at)", "")
 
@@ -391,10 +398,13 @@ def _fetch_order(folio: int):
         return _query_orders(_SELECT, folio)
     except Exception:
         try:
-            return _query_orders(_without_delivery_hour(_SELECT), folio)
+            return _query_orders(_without_line_pieces(_SELECT), folio)
         except Exception:
-            logger.warning("Lectura de orden sin columnas nuevas; aplica migraciones 000007 y 000012")
-            return _query_orders(_without_new_columns(_SELECT), folio)
+            try:
+                return _query_orders(_without_delivery_hour(_without_line_pieces(_SELECT)), folio)
+            except Exception:
+                logger.warning("Lectura de orden sin columnas nuevas; aplica migraciones 000007 y 000012")
+                return _query_orders(_without_new_columns(_without_line_pieces(_SELECT)), folio)
 
 
 def _update_status(folio: int, current: str, patch: dict):
@@ -520,21 +530,37 @@ def _plain_folios(order_status: str, branch: str, before: int | None, q: str, no
     return [int(row["folio"]) for row in (query.execute().data or [])]
 
 
+def _name_key(value: str) -> str:
+    folded = unicodedata.normalize("NFD", value.casefold())
+    return "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
+
+
 def _folios_matching(order_status: str, branch: str, q: str, before: int | None) -> list[int]:
-    """Solo el número de folio. El texto del folio se filtra aquí: PostgREST no castea enteros."""
+    """Folio por dígitos. En entregado, un texto busca el nombre del cliente."""
+    by_name = bool(q) and not q.isdigit() and order_status == "entregado"
     res = (
         get_supabase()
         .table("orders")
-        .select("folio")
+        .select("folio, customer_id" if by_name else "folio")
         .eq("status", order_status)
         .eq("branch", branch)
         .order("folio", desc=True)
         .limit(ORDERS_LIMIT)
         .execute()
     )
-    folios = [int(row["folio"]) for row in res.data or []]
-    if q:
-        folios = [folio for folio in folios if q in str(folio)]
+    rows = res.data or []
+    if by_name:
+        names = _customers_by_id(sorted({str(row["customer_id"]) for row in rows}))
+        needle = _name_key(q)
+        folios = [
+            int(row["folio"])
+            for row in rows
+            if needle in _name_key(str(names.get(str(row["customer_id"]), {}).get("name") or ""))
+        ]
+    else:
+        folios = [int(row["folio"]) for row in rows]
+        if q:
+            folios = [folio for folio in folios if q in str(folio)]
     if before is not None:
         folios = [folio for folio in folios if folio < before]
     return folios
@@ -564,11 +590,14 @@ def _fetch_page(order_status: str, branch: str, before: int | None, q: str) -> t
         rows = _rows_for_folios(columns, chosen)
     except Exception:
         try:
-            rows = _rows_for_folios(_without_delivery_hour(columns), chosen)
+            rows = _rows_for_folios(_without_line_pieces(columns), chosen)
         except Exception:
-            logger.warning("Listado sin columnas nuevas; aplica migraciones 000007 y 000012")
-            fallback = _DELIVERED_PLAIN if order_status == "entregado" else _without_new_columns(_SELECT)
-            rows = _rows_for_folios(fallback, chosen)
+            try:
+                rows = _rows_for_folios(_without_delivery_hour(_without_line_pieces(columns)), chosen)
+            except Exception:
+                logger.warning("Listado sin columnas nuevas; aplica migraciones 000007 y 000012")
+                fallback = _DELIVERED_PLAIN if order_status == "entregado" else _without_new_columns(_without_line_pieces(_SELECT))
+                rows = _rows_for_folios(fallback, chosen)
     _attach_refunds(rows)
     return rows, has_more
 
@@ -778,11 +807,12 @@ async def list_orders(
     order_status: OrderStatus = Query(alias="status"),
     branch: str = Query(min_length=1, max_length=40),
     before: int | None = Query(default=None, ge=1),
-    q: str = Query(default="", max_length=9),
+    q: str = Query(default="", max_length=60),
     _staff: dict = Depends(require_pos_staff),
 ):
     branch_name = _branch_or_422(branch)
-    if q and not q.isdigit():
+    q = q.strip()
+    if q and not q.isdigit() and order_status != "entregado":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="La búsqueda solo acepta números")
     try:
         rows, has_more = await asyncio.to_thread(_fetch_page, order_status, branch_name, before, q)
@@ -915,6 +945,11 @@ async def create_order(
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Falta la hora de entrega. Aplica la migración 000029 en Supabase.",
+            ) from None
+        if "pieces" in (e.message or "").lower():
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Falta la cantidad de piezas. Aplica la migración 000033 en Supabase.",
             ) from None
         logger.exception("create_order RPC falló user_id=%s", staff["user_id"])
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo registrar la orden") from None

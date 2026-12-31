@@ -16,6 +16,7 @@ Si una regla genérica del repo (plantilla Vite, `VITE_*`, CRA) contradice esto,
 - Extra urgente de hoy o del día siguiente pide la hora acordada, en pastillas de hora en punto. Hoy solo horas posteriores a la actual. El día siguiente, todo el horario de 9:00 a 19:00. Domingo cerrado. Se guarda en `orders.delivery_hour`. Sin la migración `000029` esa venta responde 503. Urgente en 2 días y la entrega regular no llevan hora. Las órdenes viejas quedan sin hora.
 - Al elegir color hay que escoger rayas, cuadros o ninguno. No cambia el precio. Se guarda en `order_lines.pattern`. Ninguno no se imprime. El kilo no lleva diseño. Migración `000024`; sin ella el alta responde 503. Las órdenes viejas quedan con patrón vacío.
 - Solo planchado es un interruptor en el selector de color, apagado por defecto. Cobra el 60% del precio de la prenda ya con relleno y largo, redondeado a centavos. Se guarda en `order_lines.press_only`. El kilo no lo lleva. En reportes sale como línea aparte. Migración `000025`.
+- Cada servicio del catálogo tiene piezas, de 1 a 20. En Catálogo se suma y se resta. El ticket multiplica esas piezas por la cantidad de la línea. El total de prendas del ticket nunca es menor que el número de renglones: cada renglón suma al menos 1. Los nombres que ya dicen 2 o 3 piezas arrancan con ese número. La venta copia el número a `order_lines.pieces`. Migración `000033`; sin ella guardar piezas responde 503. Las órdenes viejas siguen el número del nombre.
 
 ## Factura (no es CFDI)
 

@@ -4,6 +4,7 @@ import { lengthText } from "@/lib/lengths";
 import { garmentColor, patternText } from "@/lib/garment-colors";
 import { getBranchInfo } from "@/lib/branches";
 import { formatDeliveryLong, formatHour } from "@/lib/delivery";
+import { orderPieces } from "@/lib/garment-pieces";
 import { formatMoney, orderSurchargePct, PAYMENT_LABEL, type Customer, type Order } from "@/lib/pos-data";
 import { ticketContentWidthMm, type TicketWidthMm } from "@/lib/ticket-width";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function PrintableTicket({
   customer?: Customer;
   widthMm?: TicketWidthMm;
 }) {
-  const items = order.lines.reduce((n, l) => n + l.qty, 0);
+  const items = orderPieces(order.lines);
   const created = new Date(order.createdAt);
   const deliveryText =
     order.deliveryHour != null

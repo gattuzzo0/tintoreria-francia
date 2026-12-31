@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Loader2, Menu, Plus, Save, Trash2, X } from "lucide-react";
+import { ChevronRight, Loader2, Menu, Minus, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RushRates } from "@/lib/delivery";
+import { piecesInName } from "@/lib/garment-pieces";
 import { createService, deleteService, fetchDeliveryRates, fetchServices, updateDeliveryRates, updateService, type ServiceInput } from "@/lib/pos-api";
 import { CATEGORIES, categoriesForMenu, formatMoney, UNITS, type Category, type Service, type Unit } from "@/lib/pos-data";
 import { cn } from "@/lib/utils";
@@ -17,15 +18,22 @@ const INPUT =
   FOCUS;
 const LABEL = "font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground";
 
-type FormState = { name: string; category: Category; unit: Unit; price: string };
+type FormState = { name: string; category: Category; unit: Unit; price: string; pieces: number };
 
 const PRICE_MAX_DIGITS = 5;
+const PIECES_MIN = 1;
+const PIECES_MAX = 20;
+
+function servicePieces(s: Service): number {
+  return s.pieces >= 1 ? s.pieces : piecesInName(s.name);
+}
 
 const toForm = (s: Service): FormState => ({
   name: s.name,
   category: s.category,
   unit: s.unit,
   price: String(Math.round(s.priceCents / 100)),
+  pieces: servicePieces(s),
 });
 
 /** Pesos enteros positivos de hasta 5 cifras → centavos; null si no es válido. */
@@ -141,7 +149,8 @@ function toInput(f: FormState): ServiceInput | string {
   if (!name) return "El nombre es obligatorio.";
   const priceCents = parsePriceCents(f.price);
   if (priceCents === null) return "Precio inválido: solo pesos enteros, de 1 a 99999.";
-  return { name, category: f.category, unit: f.unit, priceCents };
+  if (f.pieces < PIECES_MIN || f.pieces > PIECES_MAX) return "Las piezas van de 1 a 20.";
+  return { name, category: f.category, unit: f.unit, priceCents, pieces: f.pieces };
 }
 
 export function CatalogAdmin() {
@@ -198,7 +207,7 @@ export function CatalogAdmin() {
 
       {adding && (
         <ServiceForm
-          initial={{ name: "", category: CATEGORIES[0], unit: "pza", price: "" }}
+          initial={{ name: "", category: CATEGORIES[0], unit: "pza", price: "", pieces: 1 }}
           submitLabel="Crear servicio"
           onSubmit={async (input) => {
             commit(await withAuth((t) => createService(t, input)));
@@ -317,6 +326,19 @@ function ServiceRow({
     }
   };
 
+  const changePieces = async (next: number) => {
+    if (next < PIECES_MIN || next > PIECES_MAX || next === servicePieces(service)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({ pieces: next });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo actualizar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (editing) {
     return (
       <li>
@@ -341,6 +363,15 @@ function ServiceRow({
       <span className="w-28 text-right font-mono text-sm">
         {formatMoney(service.priceCents)}
         <span className="text-xs text-muted-foreground"> /{service.unit}</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Piezas</span>
+        <PiecesStepper
+          name={service.name}
+          value={servicePieces(service)}
+          disabled={busy}
+          onChange={(next) => void changePieces(next)}
+        />
       </span>
       <div className="ml-auto flex gap-2">
         <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
@@ -376,6 +407,42 @@ function ServiceRow({
         </p>
       )}
     </li>
+  );
+}
+
+function PiecesStepper({
+  name,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div className="flex items-center rounded-lg border" aria-label={`Piezas de ${name}`}>
+      <button
+        type="button"
+        disabled={disabled || value <= PIECES_MIN}
+        onClick={() => onChange(value - 1)}
+        aria-label={`Restar una pieza de ${name}`}
+        className={cn("inline-flex size-8 items-center justify-center rounded-md hover:bg-muted disabled:opacity-40 md:size-7", FOCUS)}
+      >
+        <Minus className="size-3" aria-hidden />
+      </button>
+      <span className="w-8 text-center font-mono text-xs">{value}</span>
+      <button
+        type="button"
+        disabled={disabled || value >= PIECES_MAX}
+        onClick={() => onChange(value + 1)}
+        aria-label={`Sumar una pieza de ${name}`}
+        className={cn("inline-flex size-8 items-center justify-center rounded-md hover:bg-muted disabled:opacity-40 md:size-7", FOCUS)}
+      >
+        <Plus className="size-3" aria-hidden />
+      </button>
+    </div>
   );
 }
 
@@ -415,7 +482,7 @@ function ServiceForm({
 
   return (
     <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(14rem,1fr)_5rem_7rem]">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(14rem,1fr)_5rem_7rem_auto]">
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Nombre</span>
           <input
@@ -454,6 +521,10 @@ function ServiceForm({
             className={cn(INPUT, "font-mono")}
           />
         </label>
+        <div className="flex flex-col gap-1">
+          <span className={LABEL}>Piezas</span>
+          <PiecesStepper name={form.name || "el servicio"} value={form.pieces} onChange={(pieces) => set({ pieces })} />
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-xs text-destructive">

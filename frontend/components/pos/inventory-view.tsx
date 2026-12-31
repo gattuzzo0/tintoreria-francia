@@ -296,158 +296,161 @@ export function InventoryView() {
         </p>
       </div>
 
-      <form noValidate onSubmit={onCreateArticle} className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
-        <h2 className="text-lg font-semibold tracking-tight">Nuevo artículo</h2>
-        <div className="grid gap-4 md:grid-cols-[1fr_8rem_11rem_auto] md:items-end">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Nombre</span>
-            <input
-              autoComplete="off"
-              maxLength={ITEM_MAX}
-              placeholder="Ej. Cloro, Ganchos"
-              value={articleName}
-              onChange={(event) => setArticleName(sanitizeText(event.target.value, ITEM_MAX))}
-              className={INPUT}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Cantidad</span>
-            <input
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="20"
-              value={quantity}
-              onChange={(event) => setQuantity(sanitizeQty(event.target.value))}
-              className={INPUT}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Unidad</span>
-            <select
-              required
-              value={unit}
-              onChange={(event) => setUnit(event.target.value as SupplyUnit | "")}
-              className={INPUT}
-            >
-              <option value="">Elige</option>
-              {UNITS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" className="h-10 rounded-xl" disabled={busy}>
-            {busy ? "Guardando…" : "Dar de alta"}
-          </Button>
-        </div>
-        {articleError && (
-          <p role="alert" className="text-sm text-destructive">
-            {articleError}
-          </p>
-        )}
-      </form>
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <form noValidate onSubmit={onCreateArticle} className="flex flex-col gap-3 p-5">
+          <h2 className="text-lg font-semibold tracking-tight">Catálogo de insumos</h2>
+          <div className="grid gap-4 md:grid-cols-[1fr_8rem_11rem_auto] md:items-end">
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Nombre</span>
+              <input
+                autoComplete="off"
+                maxLength={ITEM_MAX}
+                placeholder="Ej. Cloro, Ganchos"
+                value={articleName}
+                onChange={(event) => setArticleName(sanitizeText(event.target.value, ITEM_MAX))}
+                className={INPUT}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Cantidad</span>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="20"
+                value={quantity}
+                onChange={(event) => setQuantity(sanitizeQty(event.target.value))}
+                className={INPUT}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Unidad</span>
+              <select
+                required
+                value={unit}
+                onChange={(event) => setUnit(event.target.value as SupplyUnit | "")}
+                className={INPUT}
+              >
+                <option value="">Elige</option>
+                {UNITS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" className="h-10 rounded-xl" disabled={busy}>
+              {busy ? "Guardando…" : "Dar de alta"}
+            </Button>
+          </div>
+          {articleError && (
+            <p role="alert" className="text-sm text-destructive">
+              {articleError}
+            </p>
+          )}
+        </form>
 
-      {articlesError ? (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {articlesError}
-        </p>
-      ) : !articles ? null : articles.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aún no hay artículos.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-3 text-left font-normal">
-                  Artículo
-                </th>
-                <th scope="col" className="px-4 py-3 text-left font-normal">
-                  Cantidad
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-normal">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {articles.map((article) => (
-                <tr key={article.id}>
-                  <td className="px-4 py-3">{article.name}</td>
-                  <td className="px-4 py-3 font-mono tabular-nums">
-                    {article.quantity} {UNIT_SHORT[article.unit]}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      className={cn("rounded-md px-2 py-1 text-muted-foreground hover:text-destructive", FOCUS)}
-                      disabled={busy}
-                      onClick={() => onDeleteArticle(article.id)}
-                    >
-                      Borrar
-                    </button>
-                  </td>
+        {articlesError ? (
+          <p role="alert" className="border-t px-5 py-4 text-sm text-muted-foreground">
+            {articlesError}
+          </p>
+        ) : !articles ? null : articles.length === 0 ? (
+          <p className="border-t px-5 py-4 text-sm text-muted-foreground">Aún no hay artículos.</p>
+        ) : (
+          <div className="overflow-x-auto border-t">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 text-left font-normal">
+                    Artículo
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-left font-normal">
+                    Cantidad
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-normal">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
-        <h2 className="text-lg font-semibold tracking-tight">Abrí uno nuevo</h2>
-        <div className="grid gap-4 md:grid-cols-[1fr_11rem_auto] md:items-end">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Artículo</span>
-            <select
-              required
-              value={articles?.some((article) => article.name === item) ? item : ""}
-              onChange={(event) => setItem(event.target.value)}
-              disabled={!articles?.length}
-              className={INPUT}
-            >
-              <option value="">{articles?.length ? "Elige" : "Da de alta un artículo primero"}</option>
-              {articles?.map((article) => (
-                <option key={article.id} value={article.name}>
-                  {article.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Fecha</span>
-            <input
-              type="date"
-              required
-              value={openedOn}
-              onChange={(event) => setOpenedOn(event.target.value)}
-              className={INPUT}
-            />
-          </label>
-          <Button type="submit" className="h-10 rounded-xl" disabled={busy || !articles?.length}>
-            {busy ? "Guardando…" : "Registrar"}
-          </Button>
-        </div>
-        {formError && (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
+              </thead>
+              <tbody className="divide-y">
+                {articles.map((article) => (
+                  <tr key={article.id}>
+                    <td className="px-4 py-3">{article.name}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums">
+                      {article.quantity} {UNIT_SHORT[article.unit]}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        className={cn("rounded-md px-2 py-1 text-muted-foreground hover:text-destructive", FOCUS)}
+                        disabled={busy}
+                        onClick={() => onDeleteArticle(article.id)}
+                      >
+                        Borrar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </form>
+      </div>
 
-      {error ? (
-        <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
-            Reintentar
-          </Button>
-        </div>
-      ) : !board ? (
-        <div className="flex justify-center py-24">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Cargando inventario" />
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-card">
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3 p-5">
+          <h2 className="text-lg font-semibold tracking-tight">Abrí uno nuevo</h2>
+          <div className="grid gap-4 md:grid-cols-[1fr_11rem_auto] md:items-end">
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Artículo</span>
+              <select
+                required
+                value={articles?.some((article) => article.name === item) ? item : ""}
+                onChange={(event) => setItem(event.target.value)}
+                disabled={!articles?.length}
+                className={INPUT}
+              >
+                <option value="">{articles?.length ? "Elige" : "Da de alta un artículo primero"}</option>
+                {articles?.map((article) => (
+                  <option key={article.id} value={article.name}>
+                    {article.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={LABEL}>Fecha</span>
+              <input
+                type="date"
+                required
+                value={openedOn}
+                onChange={(event) => setOpenedOn(event.target.value)}
+                className={INPUT}
+              />
+            </label>
+            <Button type="submit" className="h-10 rounded-xl" disabled={busy || !articles?.length}>
+              {busy ? "Guardando…" : "Registrar"}
+            </Button>
+          </div>
+          {formError && (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+        </form>
+
+        {error ? (
+          <div role="alert" className="flex flex-col items-start gap-3 border-t px-5 py-4">
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+              Reintentar
+            </Button>
+          </div>
+        ) : !board ? (
+          <div className="flex justify-center border-t py-16">
+            <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Cargando inventario" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto border-t">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                 <tr>
@@ -495,9 +498,10 @@ export function InventoryView() {
                   ))
                 )}
               </tbody>
-          </table>
-        </div>
-      )}
+            </table>
+          </div>
+        )}
+      </div>
       <OpeningDialog
         item={chartItem}
         dates={chartItem && board ? datesFor(board.openings, chartItem) : []}
